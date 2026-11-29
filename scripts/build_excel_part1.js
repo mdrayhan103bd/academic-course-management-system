@@ -72,7 +72,7 @@ function buildPart1(wb, db) {
     ['Subject:', 'D6', 'All', `'30. Validation Lists'!$I$5:$I$17`],
     ['Teacher:', 'F6', 'All', `'30. Validation Lists'!$J$5:$J$21`],
     ['Month:', 'I6', 'All', `'30. Validation Lists'!$L$5:$L$11`],
-    ['Room:', 'K6', 'All', `'30. Validation Lists'!$K$5:$K$12`],
+    ['Room:', 'K6', 'All', `'30. Validation Lists'!$K$5:$K$${5 + db.rooms.length}`],
     ['Status:', 'M6', 'All', `'30. Validation Lists'!$A$5:$A$10`]
   ];
   ws01.getRow(6).height = 22;
@@ -967,19 +967,21 @@ function buildPart1(wb, db) {
     }
     r.getCell(7).dataValidation = { type: 'list', allowBlank: false, formulae: [`='30. Validation Lists'!$D$5:$D$6`] };
   });
-  const tot13 = ws13.getRow(12);
+  const roomLastRow = 4 + db.rooms.length;
+  const roomTotRow = roomLastRow + 1;
+  const tot13 = ws13.getRow(roomTotRow);
   tot13.getCell(1).value = 'TOTAL';
-  tot13.getCell(2).value = '7 Rooms';
-  tot13.getCell(4).value = { formula: '=SUM(D5:D11)' };
-  tot13.getCell(8).value = { formula: '=SUM(H5:H11)' };
-  tot13.getCell(9).value = { formula: '=SUM(I5:I11)' };
-  tot13.getCell(10).value = { formula: '=IFERROR(H12/(7*\'03. Setup\'!$C$7*4),0)' };
+  tot13.getCell(2).value = `${db.rooms.length} Rooms`;
+  tot13.getCell(4).value = { formula: `=SUM(D5:D${roomLastRow})` };
+  tot13.getCell(8).value = { formula: `=SUM(H5:H${roomLastRow})` };
+  tot13.getCell(9).value = { formula: `=SUM(I5:I${roomLastRow})` };
+  tot13.getCell(10).value = { formula: `=IFERROR(H${roomTotRow}/(${db.rooms.length}*'03. Setup'!$C$7*4),0)` };
   styleTotalRow(tot13, 11);
   [4, 8, 9].forEach(c => { tot13.getCell(c).numFmt = '#,##0'; tot13.getCell(c).alignment = { vertical: 'middle', horizontal: 'center' }; });
   tot13.getCell(10).numFmt = '0.0%';
   tot13.getCell(10).alignment = { vertical: 'middle', horizontal: 'center' };
   addExcelTable(ws13, 'tblRooms', 4, c13Hdrs, db.rooms.length);
-  addStatusCF(ws13, 'G5:G11');
+  addStatusCF(ws13, `G5:G${roomLastRow}`);
 }
 
 module.exports = { buildPart1, SESS_MAX_ROW };

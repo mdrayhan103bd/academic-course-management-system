@@ -96,7 +96,7 @@ const ddLines = [
   '| `tblChapters` | `chapterId` | `bookId`, `courseId`, `subjectId` | 639 Extracted chapters/lectures |',
   '| `tblTOC` | `topicId` | `chapterId`, `bookId`, `fileId` | 893 Raw-preserved TOC topics in original order |',
   '| `tblClassDistribution` | `distId` | `courseId`, `subjectId` | Subject quota proposals & admin-approved class counts |',
-  '| `tblRooms` | `roomId` | — | Configurable rooms (`R101`–`R107`) |',
+  '| `tblRooms` | `roomId` | — | 5 Configurable Classrooms (`R101`–`R105`, with `R105` shared Bank Job P3–P4 & Short Course P1–P2) |',
   '| `tblHolidays` | `holidayId` | — | Special closures/holidays overriding calendar days |',
   '| `tblClassSessions` | `classId` | `courseId`, `subjectId`, `teacherId`, `bookId`, `chapterId`, `topicId`, `roomId` | Central 3,258+ session ledger with all 24 required fields |',
   '| `tblAuditLog` | `changeId` | `classId` | Immutable modification history |'

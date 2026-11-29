@@ -48,6 +48,7 @@ export function validateDatabase(db: AcademicDB): {
   const slotCourseCount = new Map<string, number>();
   const teacherDayCount = new Map<string, number>();
   const teacherWeekCount = new Map<string, number>();
+  const courseDayTeachers = new Map<string, Set<string>>();
 
   const startMs = Date.parse(db.setup.startDate + 'T00:00:00Z');
   const endMs = Date.parse(db.setup.endDate + 'T00:00:00Z');
@@ -58,6 +59,7 @@ export function validateDatabase(db: AcademicDB): {
     const rKey = `${s.scheduledDate}|${s.periodId}|${s.roomId}`;
     const cKey = `${s.scheduledDate}|${s.periodId}|${s.courseId}`;
     const tdKey = `${s.scheduledDate}|${s.teacherId}`;
+    const cdKey = `${s.scheduledDate}|${s.courseId}`;
     const wk = Math.floor((Date.parse(s.scheduledDate + 'T00:00:00Z') - startMs) / (7 * 86400000)) + 1;
     const twKey = `${wk}|${s.teacherId}`;
 
@@ -66,6 +68,8 @@ export function validateDatabase(db: AcademicDB): {
     slotCourseCount.set(cKey, (slotCourseCount.get(cKey) || 0) + 1);
     teacherDayCount.set(tdKey, (teacherDayCount.get(tdKey) || 0) + 1);
     teacherWeekCount.set(twKey, (teacherWeekCount.get(twKey) || 0) + 1);
+    if (!courseDayTeachers.has(cdKey)) courseDayTeachers.set(cdKey, new Set());
+    courseDayTeachers.get(cdKey)!.add(s.teacherId);
   }
 
   // Also add Short Course sessions into teacher/room occupancy checks
@@ -123,7 +127,7 @@ export function validateDatabase(db: AcademicDB): {
     if ((slotRoomCount.get(`${s.scheduledDate}|${s.periodId}|${s.roomId}`) || 0) > 1) {
       sev = 'Critical';
       reasons.push('Room double-booked');
-      pushConflict(s, 'Critical', 'Room Double-Booking', 'Room assigned to multiple simultaneous classes', 'Move to Room 106/107 or free room');
+      pushConflict(s, 'Critical', 'Room Double-Booking', 'Room assigned to multiple simultaneous classes', 'Move to a free slot in Room 105 (P1-P2) or free room');
     }
     if ((slotCourseCount.get(`${s.scheduledDate}|${s.periodId}|${s.courseId}`) || 0) > 1) {
       sev = 'Critical';
@@ -175,6 +179,11 @@ export function validateDatabase(db: AcademicDB): {
       sev = 'Critical';
       reasons.push('Inactive resource');
       pushConflict(s, 'Critical', 'Inactive Teacher/Room', 'Assigned teacher or room is Inactive', 'Select an Active resource');
+    }
+    if ((courseDayTeachers.get(`${s.scheduledDate}|${s.courseId}`)?.size || 0) > 1) {
+      sev = 'Critical';
+      reasons.push('Course-day split across multiple teachers');
+      pushConflict(s, 'Critical', 'Course-Day Teacher Rule', 'All 4 daily classes of a course (or 2 for Bank Job) must be taken by one teacher on that day', 'Assign one consistent teacher for all periods of this course-day');
     }
 
     if (sev === 'OK' && (avVal === 'Unverified' || s.bookId === 'PENDING' || s.chapterId === 'PENDING')) {

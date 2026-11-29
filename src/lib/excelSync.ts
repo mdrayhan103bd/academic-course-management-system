@@ -580,7 +580,7 @@ export async function parseExcelWorkbookImport(
           startTime: pObj?.startDisplay || '03:00',
           endTime: pObj?.endDisplay || '05:00',
           duration: Number(getCol(cols, row, ['duration']) || 120),
-          roomId: getCol(cols, row, ['room id']) || 'R106',
+          roomId: getCol(cols, row, ['room id']) || 'R105',
           bookId: 'BK-033',
           chapterId: 'CHP-0430',
           topicId: 'TPC-0440',

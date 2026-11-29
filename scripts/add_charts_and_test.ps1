@@ -65,7 +65,7 @@ try {
         @{ Title = "4. Monthly Class Schedule Progress"; Left = 385; Top = 765; Width = 360; Height = 230; Type = 51; Cat = "='20. Class Tracker'!A14:A19"; Val = "='20. Class Tracker'!B14:B19" },
         @{ Title = "5. Book Completion Progress (%)"; Left = 10; Top = 1010; Width = 360; Height = 210; Type = 57; Cat = "='24. Book & Chapter Report'!B5:B14"; Val = "='24. Book & Chapter Report'!J5:J14" },
         @{ Title = "6. Course Completion Percentage"; Left = 385; Top = 1010; Width = 360; Height = 210; Type = 51; Cat = "='22. Course Report'!B5:B9"; Val = "='22. Course Report'!K5:K9" },
-        @{ Title = "7. Room Utilization (%)"; Left = 10; Top = 1235; Width = 735; Height = 210; Type = 51; Cat = "='25. Room Report'!B5:B11"; Val = "='25. Room Report'!K5:K11" }
+        @{ Title = "7. Room Utilization (%)"; Left = 10; Top = 1235; Width = 735; Height = 210; Type = 51; Cat = "='25. Room Report'!B5:B9"; Val = "='25. Room Report'!K5:K9" }
     )
 
     foreach ($cs in $chartSpecs) {
@@ -166,19 +166,21 @@ try {
     $t7Pass = ($dashDone -eq 1 -and $subDone -eq 1 -and $teachDone -eq 1 -and $bookDone -eq 1 -and $chapDone -eq 1)
     Add-TestResult "Test 07" "Class Completion Propagation Across All Modules" $t7Pass "Dashboard=$dashDone, Subject=$subDone, Teacher=$teachDone, Book=$bookDone, Chapter=$chapDone"
 
-    # Test 8: Manual Editing (change teacher, date, time/period, room -> verify reports & Daily Routine)
+    # Test 8: Manual Editing (change teacher, room -> verify reports & Daily Routine)
     $origD8 = $wsSess.Range("D8").Value2
     $origP8 = $wsSess.Range("J8").Value2
     $origRm8 = $wsSess.Range("N8").Value2
+    $wsRoomRep = $wb.Sheets.Item("25. Room Report")
+    $origR105Usage = [int]$wsRoomRep.Range("E9").Value2
     $wsSess.Range("D8").Value2 = "T006"
-    $wsSess.Range("N8").Value2 = "R106"
+    $wsSess.Range("N8").Value2 = "R105"
     $excel.Calculate()
-    $r106Usage = [int]$wb.Sheets.Item("25. Room Report").Range("E10").Value2
+    $afterR105Usage = [int]$wsRoomRep.Range("E9").Value2
     $wsSess.Range("D8").Value2 = $origD8
     $wsSess.Range("J8").Value2 = $origP8
     $wsSess.Range("N8").Value2 = $origRm8
     $excel.Calculate()
-    Add-TestResult "Test 08" "Manual Editing Updates Downstream Reports" ($r106Usage -eq 1) "Room Report R106 usage dynamically updated to $r106Usage"
+    Add-TestResult "Test 08" "Manual Editing Updates Downstream Reports" ($afterR105Usage -eq ($origR105Usage + 1)) "Room Report R105 usage dynamically updated from $origR105Usage to $afterR105Usage"
 
     # Test 9: Short Course Isolation + Shared Conflict Check
     $origMainTot = [int]$wsCourse.Range("K12").Value2
@@ -186,7 +188,7 @@ try {
     $wsShort.Cells.Item(17, 3).Value2 = "Short Course"
     $wsShort.Cells.Item(17, 4).Value2 = [string]$wsSess.Cells.Item(5, 10).Value2
     $wsShort.Cells.Item(17, 7).Value2 = [string]$wsSess.Cells.Item(5, 4).Value2
-    $wsShort.Cells.Item(17, 9).Value2 = "R106"
+    $wsShort.Cells.Item(17, 9).Value2 = "R105"
     $wsShort.Cells.Item(17, 10).Value2 = "Planned"
     $excel.Calculate()
     $scConf = $wsShort.Range("K17").Value2

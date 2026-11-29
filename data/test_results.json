@@ -33,7 +33,7 @@
         "TestId":  "Test 06",
         "Name":  "Teacher Unavailable Weekday Detection (-)",
         "Result":  "PASS",
-        "Detail":  "CNF-04 detected 1 unavailable-day assignments when T012 Sunday set to \u0027-\u0027"
+        "Detail":  "CNF-04 detected 4 unavailable-day assignments when T002 Sunday set to \u0027-\u0027"
     },
     {
         "TestId":  "Test 07",
@@ -45,7 +45,7 @@
         "TestId":  "Test 08",
         "Name":  "Manual Editing Updates Downstream Reports",
         "Result":  "PASS",
-        "Detail":  "Room Report R106 usage dynamically updated to 1"
+        "Detail":  "Room Report R105 usage dynamically updated from 362 to 363"
     },
     {
         "TestId":  "Test 09",

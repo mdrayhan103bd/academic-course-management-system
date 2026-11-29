@@ -94,46 +94,44 @@ function main() {
       startDate: '2026-11-15', endDate: '2027-02-15', durationDays: 93,
       allowedPeriods: ['P1', 'P2', 'P3', 'P4'],
       dailyTarget: 0, weeklyTarget: 0, sixMonthTarget: 0,
-      defaultRoomId: 'R106', status: 'Planned', remarks: 'Configurable short course slot 1 (excluded from 3,258 main target)'
+      defaultRoomId: 'R105', status: 'Planned', remarks: 'Configurable short course slot 1 (uses Room 105 P1/P2; excluded from 3,258 main target)'
     },
     {
       courseId: 'S02', courseName: 'Short Course 2', courseType: 'Short',
       startDate: '2027-01-01', endDate: '2027-03-31', durationDays: 90,
       allowedPeriods: ['P1', 'P2', 'P3', 'P4'],
       dailyTarget: 0, weeklyTarget: 0, sixMonthTarget: 0,
-      defaultRoomId: 'R107', status: 'Planned', remarks: 'Configurable short course slot 2 (excluded from 3,258 main target)'
+      defaultRoomId: 'R105', status: 'Planned', remarks: 'Configurable short course slot 2 (uses Room 105 P1/P2; excluded from 3,258 main target)'
     }
   ];
 
-  // 3. Rooms (Configurable Room Database - 5 Main + 2 Short/Backup)
+  // 3. Rooms (Strictly 5 Configurable Classrooms — Room 105 shares Bank Job evening & Short Course afternoon)
   const rooms = [
-    { roomId: 'R101', roomName: 'Room 101', purpose: 'Main Course - BCS', capacity: 60, roomType: 'Main Classroom', availability: 'All Days (P1-P4)', status: 'Active', remarks: 'Primary BCS room' },
-    { roomId: 'R102', roomName: 'Room 102', purpose: 'Main Course - Primary', capacity: 60, roomType: 'Main Classroom', availability: 'All Days (P1-P4)', status: 'Active', remarks: 'Primary batch room' },
-    { roomId: 'R103', roomName: 'Room 103', purpose: 'Main Course - NTRCA', capacity: 60, roomType: 'Main Classroom', availability: 'All Days (P1-P4)', status: 'Active', remarks: 'NTRCA batch room' },
-    { roomId: 'R104', roomName: 'Room 104', purpose: 'Main Course - ১১–২০তম গ্রেড', capacity: 60, roomType: 'Main Classroom', availability: 'All Days (P1-P4)', status: 'Active', remarks: '11-20 Grade room' },
-    { roomId: 'R105', roomName: 'Room 105', purpose: 'Main Course - Bank Job', capacity: 50, roomType: 'Main Classroom', availability: 'All Days (P3-P4)', status: 'Active', remarks: 'Bank Job evening batch room' },
-    { roomId: 'R106', roomName: 'Room 106', purpose: 'Short Course 1 / Backup', capacity: 45, roomType: 'Short Course Room', availability: 'All Days (P1-P4)', status: 'Active', remarks: 'Reserved for Short Course 1 & make-up classes' },
-    { roomId: 'R107', roomName: 'Room 107', purpose: 'Short Course 2 / Backup', capacity: 45, roomType: 'Short Course Room', availability: 'All Days (P1-P4)', status: 'Active', remarks: 'Reserved for Short Course 2 & make-up classes' }
+    { roomId: 'R101', roomName: 'Room 101', purpose: 'Main Course - BCS (P1-P4)', capacity: 60, roomType: 'Main Classroom', availability: 'All Days (P1-P4)', status: 'Active', remarks: 'Dedicated BCS classroom' },
+    { roomId: 'R102', roomName: 'Room 102', purpose: 'Main Course - Primary (P1-P4)', capacity: 60, roomType: 'Main Classroom', availability: 'All Days (P1-P4)', status: 'Active', remarks: 'Dedicated Primary classroom' },
+    { roomId: 'R103', roomName: 'Room 103', purpose: 'Main Course - NTRCA (P1-P4)', capacity: 60, roomType: 'Main Classroom', availability: 'All Days (P1-P4)', status: 'Active', remarks: 'Dedicated NTRCA classroom' },
+    { roomId: 'R104', roomName: 'Room 104', purpose: 'Main Course - ১১–২০তম গ্রেড (P1-P4)', capacity: 60, roomType: 'Main Classroom', availability: 'All Days (P1-P4)', status: 'Active', remarks: 'Dedicated 11-20 Grade classroom' },
+    { roomId: 'R105', roomName: 'Room 105', purpose: 'Bank Job (P3-P4) & Short Course (P1-P2)', capacity: 50, roomType: 'Shared Classroom', availability: 'Bank P3-P4 / Short P1-P2', status: 'Active', remarks: '5th classroom: Bank Job evening (07:00 & 09:00) + Short Courses/Make-up (03:00 & 05:00)' }
   ];
 
-  // 4. Teachers (16 Unique Teachers — NO duplicates for multi-subject teachers like সোহাগ স্যার & রবিউল স্যার)
+  // 4. Teachers (16 Unique Teachers — NO duplicates for multi-subject teachers; dailyLimit=4 for 4-period course-day blocks)
   const teachers = [
-    { teacherId: 'T001', teacherName: 'En / জাহিদ স্যার', subjectGroup: 'English', teachingSubjects: 'ইংরেজি', assignedCourses: 'BCS, Bank Job', dailyLimit: 3, weeklyLimit: 12, status: 'Active', verificationStatus: 'Unverified', remarks: 'Prompt lists preliminary "En"; prior workbook lists "জাহিদ স্যার" — verify against updated teacher image.' },
-    { teacherId: 'T002', teacherName: 'নাজমুল স্যার', subjectGroup: 'English', teachingSubjects: 'ইংরেজি', assignedCourses: 'Primary, NTRCA', dailyLimit: 3, weeklyLimit: 12, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
-    { teacherId: 'T003', teacherName: 'জিহাদ স্যার', subjectGroup: 'English', teachingSubjects: 'ইংরেজি', assignedCourses: '১১–২০তম গ্রেড, Bank Job', dailyLimit: 3, weeklyLimit: 12, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
-    { teacherId: 'T004', teacherName: 'সাজ্জাদ স্যার', subjectGroup: 'B.A / Geography', teachingSubjects: 'বাংলাদেশ বিষয়াবলি, জিওগ্রাফি', assignedCourses: 'BCS, Primary', dailyLimit: 3, weeklyLimit: 12, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
-    { teacherId: 'T005', teacherName: 'শাওন স্যার', subjectGroup: 'B.A / Geography', teachingSubjects: 'বাংলাদেশ বিষয়াবলি, জিওগ্রাফি', assignedCourses: 'NTRCA, ১১–২০তম গ্রেড', dailyLimit: 3, weeklyLimit: 12, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
-    { teacherId: 'T006', teacherName: 'রুস্তম স্যার', subjectGroup: 'B.A / Geography', teachingSubjects: 'বাংলাদেশ বিষয়াবলি, জিওগ্রাফি', assignedCourses: 'BCS, Bank Job, Primary, NTRCA, ১১–২০তম গ্রেড', dailyLimit: 3, weeklyLimit: 12, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
-    { teacherId: 'T007', teacherName: 'আল-আমিন স্যার', subjectGroup: 'I.A', teachingSubjects: 'আন্তর্জাতিক বিষয়াবলি, ইথিকস', assignedCourses: 'BCS, Bank Job, Primary', dailyLimit: 3, weeklyLimit: 12, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify Ethics & weekday availability.' },
-    { teacherId: 'T008', teacherName: 'অভ্র স্যার', subjectGroup: 'I.A', teachingSubjects: 'আন্তর্জাতিক বিষয়াবলি, ইথিকস', assignedCourses: 'NTRCA, ১১–২০তম গ্রেড, BCS', dailyLimit: 3, weeklyLimit: 12, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify Ethics & weekday availability.' },
-    { teacherId: 'T009', teacherName: 'সোহাগ স্যার', subjectGroup: 'Math / M.A', teachingSubjects: 'গণিত, মেন্টাল এবিলিটি, Pending Subject', assignedCourses: 'BCS, Bank Job, Primary', dailyLimit: 3, weeklyLimit: 12, status: 'Active', verificationStatus: 'Unverified', remarks: 'Single Teacher ID for both Math and M.A.' },
-    { teacherId: 'T010', teacherName: 'রবিউল স্যার', subjectGroup: 'Math / M.A', teachingSubjects: 'গণিত, মেন্টাল এবিলিটি, Pending Subject', assignedCourses: 'BCS, NTRCA, ১১–২০তম গ্রেড', dailyLimit: 3, weeklyLimit: 12, status: 'Active', verificationStatus: 'Unverified', remarks: 'Single Teacher ID for both Math and M.A.' },
-    { teacherId: 'T011', teacherName: 'মাসুম স্যার', subjectGroup: 'Math', teachingSubjects: 'গণিত, Pending Subject', assignedCourses: 'Bank Job, Primary, NTRCA, ১১–২০তম গ্রেড', dailyLimit: 3, weeklyLimit: 12, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
-    { teacherId: 'T012', teacherName: 'দুলালি ম্যাম', subjectGroup: 'Bangla', teachingSubjects: 'বাংলা', assignedCourses: 'BCS, Primary', dailyLimit: 3, weeklyLimit: 12, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
-    { teacherId: 'T013', teacherName: 'মিলন স্যার', subjectGroup: 'Bangla', teachingSubjects: 'বাংলা', assignedCourses: 'NTRCA, Bank Job', dailyLimit: 3, weeklyLimit: 12, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
-    { teacherId: 'T014', teacherName: 'ওশান স্যার', subjectGroup: 'Bangla', teachingSubjects: 'বাংলা', assignedCourses: '১১–২০তম গ্রেড, Primary', dailyLimit: 3, weeklyLimit: 12, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
-    { teacherId: 'T015', teacherName: 'তৌহিদ স্যার', subjectGroup: 'D.S / ICT', teachingSubjects: 'ডেইলি সাইন্স, আইসিটি', assignedCourses: 'BCS, Bank Job, Primary', dailyLimit: 3, weeklyLimit: 12, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
-    { teacherId: 'T016', teacherName: 'ইরফান স্যার', subjectGroup: 'D.S / ICT', teachingSubjects: 'ডেইলি সাইন্স, আইসিটি', assignedCourses: 'NTRCA, ১১–২০তম গ্রেড, BCS', dailyLimit: 3, weeklyLimit: 12, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' }
+    { teacherId: 'T001', teacherName: 'En / জাহিদ স্যার', subjectGroup: 'English', teachingSubjects: 'ইংরেজি', assignedCourses: 'BCS, Bank Job', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Prompt lists preliminary "En"; prior workbook lists "জাহিদ স্যার" — verify against updated teacher image.' },
+    { teacherId: 'T002', teacherName: 'নাজমুল স্যার', subjectGroup: 'English', teachingSubjects: 'ইংরেজি', assignedCourses: 'Primary, NTRCA', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
+    { teacherId: 'T003', teacherName: 'জিহাদ স্যার', subjectGroup: 'English', teachingSubjects: 'ইংরেজি', assignedCourses: '১১–২০তম গ্রেড, Bank Job', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
+    { teacherId: 'T004', teacherName: 'সাজ্জাদ স্যার', subjectGroup: 'B.A / Geography', teachingSubjects: 'বাংলাদেশ বিষয়াবলি, জিওগ্রাফি', assignedCourses: 'BCS, Primary', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
+    { teacherId: 'T005', teacherName: 'শাওন স্যার', subjectGroup: 'B.A / Geography', teachingSubjects: 'বাংলাদেশ বিষয়াবলি, জিওগ্রাফি', assignedCourses: 'NTRCA, ১১–২০তম গ্রেড', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
+    { teacherId: 'T006', teacherName: 'রুস্তম স্যার', subjectGroup: 'B.A / Geography', teachingSubjects: 'বাংলাদেশ বিষয়াবলি, জিওগ্রাফি', assignedCourses: 'BCS, Bank Job, Primary, NTRCA, ১১–২০তম গ্রেড', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
+    { teacherId: 'T007', teacherName: 'আল-আমিন স্যার', subjectGroup: 'I.A', teachingSubjects: 'আন্তর্জাতিক বিষয়াবলি, ইথিকস', assignedCourses: 'BCS, Bank Job, Primary', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify Ethics & weekday availability.' },
+    { teacherId: 'T008', teacherName: 'অভ্র স্যার', subjectGroup: 'I.A', teachingSubjects: 'আন্তর্জাতিক বিষয়াবলি, ইথিকস', assignedCourses: 'NTRCA, ১১–২০তম গ্রেড, BCS', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify Ethics & weekday availability.' },
+    { teacherId: 'T009', teacherName: 'সোহাগ স্যার', subjectGroup: 'Math / M.A', teachingSubjects: 'গণিত, মেন্টাল এবিলিটি, Pending Subject', assignedCourses: 'BCS, Bank Job, Primary', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Single Teacher ID for both Math and M.A.' },
+    { teacherId: 'T010', teacherName: 'রবিউল স্যার', subjectGroup: 'Math / M.A', teachingSubjects: 'গণিত, মেন্টাল এবিলিটি, Pending Subject', assignedCourses: 'BCS, NTRCA, ১১–২০তম গ্রেড', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Single Teacher ID for both Math and M.A.' },
+    { teacherId: 'T011', teacherName: 'মাসুম স্যার', subjectGroup: 'Math', teachingSubjects: 'গণিত, Pending Subject', assignedCourses: 'Bank Job, Primary, NTRCA, ১১–২০তম গ্রেড', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
+    { teacherId: 'T012', teacherName: 'দুলালি ম্যাম', subjectGroup: 'Bangla', teachingSubjects: 'বাংলা', assignedCourses: 'BCS, Primary', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
+    { teacherId: 'T013', teacherName: 'মিলন স্যার', subjectGroup: 'Bangla', teachingSubjects: 'বাংলা', assignedCourses: 'NTRCA, Bank Job', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
+    { teacherId: 'T014', teacherName: 'ওশান স্যার', subjectGroup: 'Bangla', teachingSubjects: 'বাংলা', assignedCourses: '১১–২০তম গ্রেড, Primary', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
+    { teacherId: 'T015', teacherName: 'তৌহিদ স্যার', subjectGroup: 'D.S / ICT', teachingSubjects: 'ডেইলি সাইন্স, আইসিটি', assignedCourses: 'BCS, Bank Job, Primary', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
+    { teacherId: 'T016', teacherName: 'ইরফান স্যার', subjectGroup: 'D.S / ICT', teachingSubjects: 'ডেইলি সাইন্স, আইসিটি', assignedCourses: 'NTRCA, ১১–২০তম গ্রেড, BCS', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' }
   ];
 
   // 5. Teacher Availability (Saturday–Friday) — Marked Unverified because Teacher Image folder is empty
@@ -152,57 +150,57 @@ function main() {
     sourceReference: 'Pending Updated Teacher Image (folder empty)'
   }));
 
-  // 6. Subjects (Exact Part 7 specification — preserving duplicates & Pending Subject slots)
+  // 6. Subjects (Exact Part 7 specification — quotas aligned cleanly to 4-period/day & 2-period/day course blocks)
   const subjects = [
-    // BCS (10 slots)
-    { subjectId: 'SUB-01', courseId: 'C01', courseName: 'BCS', slotNo: 1, subjectName: 'বাংলা', subjectGroup: 'Bangla', proposedClasses: 103, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with BSC Lecture Content.docx (বাংলা ভাষা ও সাহিত্য)' },
-    { subjectId: 'SUB-02', courseId: 'C01', courseName: 'BCS', slotNo: 2, subjectName: 'ইংরেজি', subjectGroup: 'English', proposedClasses: 103, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with BSC Lecture Content.docx (English + English Literature)' },
+    // BCS (10 slots -> sum = 724 = 181 days x 4 classes/day)
+    { subjectId: 'SUB-01', courseId: 'C01', courseName: 'BCS', slotNo: 1, subjectName: 'বাংলা', subjectGroup: 'Bangla', proposedClasses: 104, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with BSC Lecture Content.docx (বাংলা ভাষা ও সাহিত্য)' },
+    { subjectId: 'SUB-02', courseId: 'C01', courseName: 'BCS', slotNo: 2, subjectName: 'ইংরেজি', subjectGroup: 'English', proposedClasses: 104, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with BSC Lecture Content.docx (English + English Literature)' },
     { subjectId: 'SUB-03', courseId: 'C01', courseName: 'BCS', slotNo: 3, subjectName: 'বাংলাদেশ বিষয়াবলি', subjectGroup: 'B.A / Geography', proposedClasses: 104, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with BSC Lecture Content.docx (বাংলাদেশ বিষয়াবলি)' },
-    { subjectId: 'SUB-04', courseId: 'C01', courseName: 'BCS', slotNo: 4, subjectName: 'আন্তর্জাতিক বিষয়াবলি', subjectGroup: 'I.A', proposedClasses: 77, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with BSC Lecture Content.docx (আন্তর্জাতিক বিষয়াবলি)' },
+    { subjectId: 'SUB-04', courseId: 'C01', courseName: 'BCS', slotNo: 4, subjectName: 'আন্তর্জাতিক বিষয়াবলি', subjectGroup: 'I.A', proposedClasses: 76, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with BSC Lecture Content.docx (আন্তর্জাতিক বিষয়াবলি)' },
     { subjectId: 'SUB-05', courseId: 'C01', courseName: 'BCS', slotNo: 5, subjectName: 'মেন্টাল এবিলিটি', subjectGroup: 'M.A', proposedClasses: 52, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with BSC Lecture Content.docx (মানসিক দক্ষতা)' },
     { subjectId: 'SUB-06', courseId: 'C01', courseName: 'BCS', slotNo: 6, subjectName: 'জিওগ্রাফি', subjectGroup: 'B.A / Geography', proposedClasses: 52, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with BSC Lecture Content.docx (ভূগোল)' },
-    { subjectId: 'SUB-07', courseId: 'C01', courseName: 'BCS', slotNo: 7, subjectName: 'ইথিকস', subjectGroup: 'I.A', proposedClasses: 26, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with BSC Lecture Content.docx (নৈতিকতা)' },
-    { subjectId: 'SUB-08', courseId: 'C01', courseName: 'BCS', slotNo: 8, subjectName: 'ডেইলি সাইন্স', subjectGroup: 'D.S / ICT', proposedClasses: 51, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with BSC Lecture Content.docx (দৈনন্দিন বিজ্ঞান)' },
+    { subjectId: 'SUB-07', courseId: 'C01', courseName: 'BCS', slotNo: 7, subjectName: 'ইথিকস', subjectGroup: 'I.A', proposedClasses: 24, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with BSC Lecture Content.docx (নৈতিকতা)' },
+    { subjectId: 'SUB-08', courseId: 'C01', courseName: 'BCS', slotNo: 8, subjectName: 'ডেইলি সাইন্স', subjectGroup: 'D.S / ICT', proposedClasses: 52, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with BSC Lecture Content.docx (দৈনন্দিন বিজ্ঞান)' },
     { subjectId: 'SUB-09', courseId: 'C01', courseName: 'BCS', slotNo: 9, subjectName: 'আইসিটি', subjectGroup: 'D.S / ICT', proposedClasses: 52, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with BSC Lecture Content.docx (কম্পিউটার ও তথ্যপ্রযুক্তি)' },
     { subjectId: 'SUB-10', courseId: 'C01', courseName: 'BCS', slotNo: 10, subjectName: 'Pending Subject', subjectGroup: 'Math', proposedClasses: 104, verificationStatus: 'Unverified', status: 'Active', remarks: '10th slot kept as Pending Subject per Part 7; BSC Lecture Content.docx includes গাণিতিক যুক্তি (20 lectures) — awaiting admin verification.' },
 
-    // Bank Job (6 slots)
-    { subjectId: 'SUB-11', courseId: 'C02', courseName: 'Bank Job', slotNo: 1, subjectName: 'ইংরেজি', subjectGroup: 'English', proposedClasses: 103, verificationStatus: 'Verified', status: 'Active', remarks: 'Preliminary Bank Job slot 1 (Word TOC pending)' },
-    { subjectId: 'SUB-12', courseId: 'C02', courseName: 'Bank Job', slotNo: 2, subjectName: 'গণিত', subjectGroup: 'Math', proposedClasses: 103, verificationStatus: 'Verified', status: 'Active', remarks: 'Preliminary Bank Job slot 2 (Word TOC pending)' },
+    // Bank Job (6 slots -> sum = 362 = 181 days x 2 classes/day)
+    { subjectId: 'SUB-11', courseId: 'C02', courseName: 'Bank Job', slotNo: 1, subjectName: 'ইংরেজি', subjectGroup: 'English', proposedClasses: 102, verificationStatus: 'Verified', status: 'Active', remarks: 'Preliminary Bank Job slot 1 (Word TOC pending)' },
+    { subjectId: 'SUB-12', courseId: 'C02', courseName: 'Bank Job', slotNo: 2, subjectName: 'গণিত', subjectGroup: 'Math', proposedClasses: 102, verificationStatus: 'Verified', status: 'Active', remarks: 'Preliminary Bank Job slot 2 (Word TOC pending)' },
     { subjectId: 'SUB-13', courseId: 'C02', courseName: 'Bank Job', slotNo: 3, subjectName: 'বাংলাদেশ বিষয়াবলি', subjectGroup: 'B.A / Geography', proposedClasses: 52, verificationStatus: 'Verified', status: 'Active', remarks: 'Preliminary Bank Job slot 3 (Word TOC pending)' },
     { subjectId: 'SUB-14', courseId: 'C02', courseName: 'Bank Job', slotNo: 4, subjectName: 'আন্তর্জাতিক বিষয়াবলি', subjectGroup: 'I.A', proposedClasses: 26, verificationStatus: 'Verified', status: 'Active', remarks: 'Preliminary Bank Job slot 4 (Word TOC pending)' },
-    { subjectId: 'SUB-15', courseId: 'C02', courseName: 'Bank Job', slotNo: 5, subjectName: 'Pending Subject', subjectGroup: 'Bangla', proposedClasses: 39, verificationStatus: 'Unverified', status: 'Active', remarks: 'Bank Job 5th slot pending (no local Bank Job Word file)' },
-    { subjectId: 'SUB-16', courseId: 'C02', courseName: 'Bank Job', slotNo: 6, subjectName: 'Pending Subject', subjectGroup: 'D.S / ICT', proposedClasses: 39, verificationStatus: 'Unverified', status: 'Active', remarks: 'Bank Job 6th slot pending (no local Bank Job Word file)' },
+    { subjectId: 'SUB-15', courseId: 'C02', courseName: 'Bank Job', slotNo: 5, subjectName: 'Pending Subject', subjectGroup: 'Bangla', proposedClasses: 40, verificationStatus: 'Unverified', status: 'Active', remarks: 'Bank Job 5th slot pending (no local Bank Job Word file)' },
+    { subjectId: 'SUB-16', courseId: 'C02', courseName: 'Bank Job', slotNo: 6, subjectName: 'Pending Subject', subjectGroup: 'D.S / ICT', proposedClasses: 40, verificationStatus: 'Unverified', status: 'Active', remarks: 'Bank Job 6th slot pending (no local Bank Job Word file)' },
 
-    // Primary (8 slots — preserving duplicate B.A & I.A flagged for verification + Pending Subject)
-    { subjectId: 'SUB-17', courseId: 'C03', courseName: 'Primary', slotNo: 1, subjectName: 'বাংলা', subjectGroup: 'Bangla', proposedClasses: 129, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with Primary Lecture Sheet Content.docx' },
-    { subjectId: 'SUB-18', courseId: 'C03', courseName: 'Primary', slotNo: 2, subjectName: 'ইংরেজি', subjectGroup: 'English', proposedClasses: 129, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with Primary Lecture Sheet Content.docx' },
+    // Primary (8 slots -> sum = 724 = 181 days x 4 classes/day)
+    { subjectId: 'SUB-17', courseId: 'C03', courseName: 'Primary', slotNo: 1, subjectName: 'বাংলা', subjectGroup: 'Bangla', proposedClasses: 128, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with Primary Lecture Sheet Content.docx' },
+    { subjectId: 'SUB-18', courseId: 'C03', courseName: 'Primary', slotNo: 2, subjectName: 'ইংরেজি', subjectGroup: 'English', proposedClasses: 128, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with Primary Lecture Sheet Content.docx' },
     { subjectId: 'SUB-19', courseId: 'C03', courseName: 'Primary', slotNo: 3, subjectName: 'বাংলাদেশ বিষয়াবলি', subjectGroup: 'B.A / Geography', proposedClasses: 104, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with Primary Lecture Sheet Content.docx' },
-    { subjectId: 'SUB-20', courseId: 'C03', courseName: 'Primary', slotNo: 4, subjectName: 'আন্তর্জাতিক বিষয়াবলি', subjectGroup: 'I.A', proposedClasses: 77, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with Primary Lecture Sheet Content.docx' },
-    { subjectId: 'SUB-21', courseId: 'C03', courseName: 'Primary', slotNo: 5, subjectName: 'বাংলাদেশ বিষয়াবলি', subjectGroup: 'B.A / Geography', proposedClasses: 78, verificationStatus: 'Unverified', status: 'Active', remarks: 'DUPLICATE FLAGGED FOR VERIFICATION (Part 7: repeated entry kept intentionally; check if Math/গণিত belongs here)' },
-    { subjectId: 'SUB-22', courseId: 'C03', courseName: 'Primary', slotNo: 6, subjectName: 'আন্তর্জাতিক বিষয়াবলি', subjectGroup: 'I.A', proposedClasses: 77, verificationStatus: 'Unverified', status: 'Active', remarks: 'DUPLICATE FLAGGED FOR VERIFICATION (Part 7: repeated entry kept intentionally; check if ডেইলি সাইন্স belongs here)' },
+    { subjectId: 'SUB-20', courseId: 'C03', courseName: 'Primary', slotNo: 4, subjectName: 'আন্তর্জাতিক বিষয়াবলি', subjectGroup: 'I.A', proposedClasses: 76, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with Primary Lecture Sheet Content.docx' },
+    { subjectId: 'SUB-21', courseId: 'C03', courseName: 'Primary', slotNo: 5, subjectName: 'বাংলাদেশ বিষয়াবলি', subjectGroup: 'B.A / Geography', proposedClasses: 80, verificationStatus: 'Unverified', status: 'Active', remarks: 'DUPLICATE FLAGGED FOR VERIFICATION (Part 7: repeated entry kept intentionally; check if Math/গণিত belongs here)' },
+    { subjectId: 'SUB-22', courseId: 'C03', courseName: 'Primary', slotNo: 6, subjectName: 'আন্তর্জাতিক বিষয়াবলি', subjectGroup: 'I.A', proposedClasses: 76, verificationStatus: 'Unverified', status: 'Active', remarks: 'DUPLICATE FLAGGED FOR VERIFICATION (Part 7: repeated entry kept intentionally; check if ডেইলি সাইন্স belongs here)' },
     { subjectId: 'SUB-23', courseId: 'C03', courseName: 'Primary', slotNo: 7, subjectName: 'আইসিটি', subjectGroup: 'D.S / ICT', proposedClasses: 52, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with Primary Lecture Sheet Content.docx' },
-    { subjectId: 'SUB-24', courseId: 'C03', courseName: 'Primary', slotNo: 8, subjectName: 'Pending Subject', subjectGroup: 'Math', proposedClasses: 78, verificationStatus: 'Unverified', status: 'Active', remarks: '8th slot pending verification (Primary Lecture Sheet Content.docx includes গণিত & সাধারণ বিজ্ঞান)' },
+    { subjectId: 'SUB-24', courseId: 'C03', courseName: 'Primary', slotNo: 8, subjectName: 'Pending Subject', subjectGroup: 'Math', proposedClasses: 80, verificationStatus: 'Unverified', status: 'Active', remarks: '8th slot pending verification (Primary Lecture Sheet Content.docx includes গণিত & সাধারণ বিজ্ঞান)' },
 
-    // NTRCA (8 slots — preserving duplicate B.A & I.A flagged for verification + Pending Subject)
-    { subjectId: 'SUB-25', courseId: 'C04', courseName: 'NTRCA', slotNo: 1, subjectName: 'বাংলা', subjectGroup: 'Bangla', proposedClasses: 129, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with NTRCA Lecture Sheet Content.docx' },
-    { subjectId: 'SUB-26', courseId: 'C04', courseName: 'NTRCA', slotNo: 2, subjectName: 'ইংরেজি', subjectGroup: 'English', proposedClasses: 129, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with NTRCA Lecture Sheet Content.docx' },
+    // NTRCA (8 slots -> sum = 724 = 181 days x 4 classes/day)
+    { subjectId: 'SUB-25', courseId: 'C04', courseName: 'NTRCA', slotNo: 1, subjectName: 'বাংলা', subjectGroup: 'Bangla', proposedClasses: 128, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with NTRCA Lecture Sheet Content.docx' },
+    { subjectId: 'SUB-26', courseId: 'C04', courseName: 'NTRCA', slotNo: 2, subjectName: 'ইংরেজি', subjectGroup: 'English', proposedClasses: 128, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with NTRCA Lecture Sheet Content.docx' },
     { subjectId: 'SUB-27', courseId: 'C04', courseName: 'NTRCA', slotNo: 3, subjectName: 'বাংলাদেশ বিষয়াবলি', subjectGroup: 'B.A / Geography', proposedClasses: 104, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with NTRCA Lecture Sheet Content.docx' },
-    { subjectId: 'SUB-28', courseId: 'C04', courseName: 'NTRCA', slotNo: 4, subjectName: 'আন্তর্জাতিক বিষয়াবলি', subjectGroup: 'I.A', proposedClasses: 77, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with NTRCA Lecture Sheet Content.docx' },
-    { subjectId: 'SUB-29', courseId: 'C04', courseName: 'NTRCA', slotNo: 5, subjectName: 'বাংলাদেশ বিষয়াবলি', subjectGroup: 'B.A / Geography', proposedClasses: 78, verificationStatus: 'Unverified', status: 'Active', remarks: 'DUPLICATE FLAGGED FOR VERIFICATION (Part 7: repeated entry kept intentionally)' },
-    { subjectId: 'SUB-30', courseId: 'C04', courseName: 'NTRCA', slotNo: 6, subjectName: 'আন্তর্জাতিক বিষয়াবলি', subjectGroup: 'I.A', proposedClasses: 77, verificationStatus: 'Unverified', status: 'Active', remarks: 'DUPLICATE FLAGGED FOR VERIFICATION (Part 7: repeated entry kept intentionally)' },
+    { subjectId: 'SUB-28', courseId: 'C04', courseName: 'NTRCA', slotNo: 4, subjectName: 'আন্তর্জাতিক বিষয়াবলি', subjectGroup: 'I.A', proposedClasses: 76, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with NTRCA Lecture Sheet Content.docx' },
+    { subjectId: 'SUB-29', courseId: 'C04', courseName: 'NTRCA', slotNo: 5, subjectName: 'বাংলাদেশ বিষয়াবলি', subjectGroup: 'B.A / Geography', proposedClasses: 80, verificationStatus: 'Unverified', status: 'Active', remarks: 'DUPLICATE FLAGGED FOR VERIFICATION (Part 7: repeated entry kept intentionally)' },
+    { subjectId: 'SUB-30', courseId: 'C04', courseName: 'NTRCA', slotNo: 6, subjectName: 'আন্তর্জাতিক বিষয়াবলি', subjectGroup: 'I.A', proposedClasses: 76, verificationStatus: 'Unverified', status: 'Active', remarks: 'DUPLICATE FLAGGED FOR VERIFICATION (Part 7: repeated entry kept intentionally)' },
     { subjectId: 'SUB-31', courseId: 'C04', courseName: 'NTRCA', slotNo: 7, subjectName: 'আইসিটি', subjectGroup: 'D.S / ICT', proposedClasses: 52, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with NTRCA Lecture Sheet Content.docx' },
-    { subjectId: 'SUB-32', courseId: 'C04', courseName: 'NTRCA', slotNo: 8, subjectName: 'Pending Subject', subjectGroup: 'Math', proposedClasses: 78, verificationStatus: 'Unverified', status: 'Active', remarks: '8th slot pending verification (NTRCA Lecture Sheet Content.docx includes গণিত & সাধারণ বিজ্ঞান)' },
+    { subjectId: 'SUB-32', courseId: 'C04', courseName: 'NTRCA', slotNo: 8, subjectName: 'Pending Subject', subjectGroup: 'Math', proposedClasses: 80, verificationStatus: 'Unverified', status: 'Active', remarks: '8th slot pending verification (NTRCA Lecture Sheet Content.docx includes গণিত & সাধারণ বিজ্ঞান)' },
 
-    // ১১–২০তম গ্রেড (8 slots — preserving duplicate B.A & I.A flagged for verification + Pending Subject)
-    { subjectId: 'SUB-33', courseId: 'C05', courseName: '১১–২০তম গ্রেড', slotNo: 1, subjectName: 'বাংলা', subjectGroup: 'Bangla', proposedClasses: 129, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with 11-20th Grade Lecture Sheet Content.docx' },
-    { subjectId: 'SUB-34', courseId: 'C05', courseName: '১১–২০তম গ্রেড', slotNo: 2, subjectName: 'ইংরেজি', subjectGroup: 'English', proposedClasses: 129, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with 11-20th Grade Lecture Sheet Content.docx' },
+    // ১১–২০তম গ্রেড (8 slots -> sum = 724 = 181 days x 4 classes/day)
+    { subjectId: 'SUB-33', courseId: 'C05', courseName: '১১–২০তম গ্রেড', slotNo: 1, subjectName: 'বাংলা', subjectGroup: 'Bangla', proposedClasses: 128, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with 11-20th Grade Lecture Sheet Content.docx' },
+    { subjectId: 'SUB-34', courseId: 'C05', courseName: '১১–২০তম গ্রেড', slotNo: 2, subjectName: 'ইংরেজি', subjectGroup: 'English', proposedClasses: 128, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with 11-20th Grade Lecture Sheet Content.docx' },
     { subjectId: 'SUB-35', courseId: 'C05', courseName: '১১–২০তম গ্রেড', slotNo: 3, subjectName: 'বাংলাদেশ বিষয়াবলি', subjectGroup: 'B.A / Geography', proposedClasses: 104, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with 11-20th Grade Lecture Sheet Content.docx' },
-    { subjectId: 'SUB-36', courseId: 'C05', courseName: '১১–২০তম গ্রেড', slotNo: 4, subjectName: 'আন্তর্জাতিক বিষয়াবলি', subjectGroup: 'I.A', proposedClasses: 77, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with 11-20th Grade Lecture Sheet Content.docx' },
-    { subjectId: 'SUB-37', courseId: 'C05', courseName: '১১–২০তম গ্রেড', slotNo: 5, subjectName: 'বাংলাদেশ বিষয়াবলি', subjectGroup: 'B.A / Geography', proposedClasses: 78, verificationStatus: 'Unverified', status: 'Active', remarks: 'DUPLICATE FLAGGED FOR VERIFICATION (Part 7: repeated entry kept intentionally)' },
-    { subjectId: 'SUB-38', courseId: 'C05', courseName: '১১–২০তম গ্রেড', slotNo: 6, subjectName: 'আন্তর্জাতিক বিষয়াবলি', subjectGroup: 'I.A', proposedClasses: 77, verificationStatus: 'Unverified', status: 'Active', remarks: 'DUPLICATE FLAGGED FOR VERIFICATION (Part 7: repeated entry kept intentionally)' },
+    { subjectId: 'SUB-36', courseId: 'C05', courseName: '১১–২০তম গ্রেড', slotNo: 4, subjectName: 'আন্তর্জাতিক বিষয়াবলি', subjectGroup: 'I.A', proposedClasses: 76, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with 11-20th Grade Lecture Sheet Content.docx' },
+    { subjectId: 'SUB-37', courseId: 'C05', courseName: '১১–২০তম গ্রেড', slotNo: 5, subjectName: 'বাংলাদেশ বিষয়াবলি', subjectGroup: 'B.A / Geography', proposedClasses: 80, verificationStatus: 'Unverified', status: 'Active', remarks: 'DUPLICATE FLAGGED FOR VERIFICATION (Part 7: repeated entry kept intentionally)' },
+    { subjectId: 'SUB-38', courseId: 'C05', courseName: '১১–২০তম গ্রেড', slotNo: 6, subjectName: 'আন্তর্জাতিক বিষয়াবলি', subjectGroup: 'I.A', proposedClasses: 76, verificationStatus: 'Unverified', status: 'Active', remarks: 'DUPLICATE FLAGGED FOR VERIFICATION (Part 7: repeated entry kept intentionally)' },
     { subjectId: 'SUB-39', courseId: 'C05', courseName: '১১–২০তম গ্রেড', slotNo: 7, subjectName: 'আইসিটি', subjectGroup: 'D.S / ICT', proposedClasses: 52, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with 11-20th Grade Lecture Sheet Content.docx' },
-    { subjectId: 'SUB-40', courseId: 'C05', courseName: '১১–২০তম গ্রেড', slotNo: 8, subjectName: 'Pending Subject', subjectGroup: 'Math', proposedClasses: 78, verificationStatus: 'Unverified', status: 'Active', remarks: '8th slot pending verification (11-20th Grade Lecture Sheet Content.docx includes গণিত & সাধারণ বিজ্ঞান)' }
+    { subjectId: 'SUB-40', courseId: 'C05', courseName: '১১–২০তম গ্রেড', slotNo: 8, subjectName: 'Pending Subject', subjectGroup: 'Math', proposedClasses: 80, verificationStatus: 'Unverified', status: 'Active', remarks: '8th slot pending verification (11-20th Grade Lecture Sheet Content.docx includes গণিত & সাধারণ বিজ্ঞান)' }
   ];
 
   // 7. Build Books, Chapters, Topics from extracted_toc_master.json
@@ -453,35 +451,10 @@ function main() {
     });
   }
 
-  // 11. Constraint-Based Scheduling Engine (Generates 3,258 conflict-free sessions across 181 days!)
-  // Build slot template per day (18 slots/day):
-  //   P1: BCS, Primary, NTRCA, 11-20 Grade (4)
-  //   P2: BCS, Primary, NTRCA, 11-20 Grade (4)
-  //   P3: BCS, Bank Job, Primary, NTRCA, 11-20 Grade (5)
-  //   P4: BCS, Bank Job, Primary, NTRCA, 11-20 Grade (5)
-  // 181 * 18 = 3,258 exact classes! (BCS=724, Bank Job=362, Primary=724, NTRCA=724, 11-20=724)
-  const dailyCourseSlots = [
-    { periodId: 'P1', courseId: 'C01' },
-    { periodId: 'P1', courseId: 'C03' },
-    { periodId: 'P1', courseId: 'C04' },
-    { periodId: 'P1', courseId: 'C05' },
-    { periodId: 'P2', courseId: 'C01' },
-    { periodId: 'P2', courseId: 'C03' },
-    { periodId: 'P2', courseId: 'C04' },
-    { periodId: 'P2', courseId: 'C05' },
-    { periodId: 'P3', courseId: 'C01' },
-    { periodId: 'P3', courseId: 'C02' },
-    { periodId: 'P3', courseId: 'C03' },
-    { periodId: 'P3', courseId: 'C04' },
-    { periodId: 'P3', courseId: 'C05' },
-    { periodId: 'P4', courseId: 'C01' },
-    { periodId: 'P4', courseId: 'C02' },
-    { periodId: 'P4', courseId: 'C03' },
-    { periodId: 'P4', courseId: 'C04' },
-    { periodId: 'P4', courseId: 'C05' }
-  ];
-
-  // Track remaining subject quotas per course
+  // 11. Constraint-Based Course-Day Block Scheduling Engine (3,258 sessions across 181 days & 5 rooms)
+  // Rule A1: On any day a teacher teaches a Course, that SAME teacher teaches all 4 periods (P1-P4)
+  //          of THEIR OWN subject in that course (or both P3-P4 for Bank Job).
+  // Rule A2: 5 Classrooms (R101-R104 dedicated to BCS/Primary/NTRCA/11-20 P1-P4; R105 shared by Bank Job P3-P4 & Short Course P1-P2).
   const remQuota = {};
   const totalQuota = {};
   for (const cd of classDistribution) {
@@ -489,7 +462,6 @@ function main() {
     totalQuota[cd.subjectId] = cd.approvedClasses;
   }
 
-  // Book/Chapter/Topic pointers per subjectId for logical sequential progression
   const subChapList = {};
   const subBookList = {};
   for (const sub of subjects) {
@@ -499,11 +471,11 @@ function main() {
   const subSessionCounter = {};
   for (const sub of subjects) subSessionCounter[sub.subjectId] = 0;
 
-  // Weekly & daily teacher workload trackers
   const teacherTotalCount = {};
   const teacherWeekCount = {};
   for (const t of teachers) teacherTotalCount[t.teacherId] = 0;
 
+  const mainCourses = courses.filter(c => c.courseType === 'Main');
   const sessions = [];
   const unscheduled = [];
   let classSeq = 1;
@@ -516,146 +488,165 @@ function main() {
       for (const t of teachers) teacherWeekCount[weekNum][t.teacherId] = 0;
     }
 
-    const teacherBusyPeriod = {}; // periodId -> Set(teacherId)
-    const roomBusyPeriod = {};    // periodId -> Set(roomId)
-    const teacherDayCount = {};
-    for (const t of teachers) teacherDayCount[t.teacherId] = 0;
-    const courseSubjectsToday = {}; // courseId -> Set(subjectId) to diversify subjects on the same day
+    // Order courses tightly by scarcity (fewest distinct remaining subject options / smallest teacher pool first)
+    const daysLeft = calendarDays.length - dayIdx;
+    const dayAssignments = new Map(); // courseId -> { sub, teacher, periods }
+    const usedTeachersToday = new Set();
 
-    for (const slot of dailyCourseSlots) {
-      const course = courses.find(c => c.courseId === slot.courseId);
-      const period = setup.periods.find(p => p.periodId === slot.periodId);
-      if (!teacherBusyPeriod[slot.periodId]) teacherBusyPeriod[slot.periodId] = new Set();
-      if (!roomBusyPeriod[slot.periodId]) roomBusyPeriod[slot.periodId] = new Set();
-      if (!courseSubjectsToday[slot.courseId]) courseSubjectsToday[slot.courseId] = new Set();
-
-      // Candidate subjects for this course with remaining > 0
-      const candidates = subjects
-        .filter(s => s.courseId === slot.courseId && remQuota[s.subjectId] > 0)
+    function getCandidatesForCourse(course) {
+      const blockSize = course.dailyTarget; // 4 for C01/C03/C04/C05, 2 for C02
+      const subs = subjects
+        .filter(s => s.courseId === course.courseId && remQuota[s.subjectId] >= blockSize)
         .sort((a, b) => {
-          // Prefer subjects not yet taught today in this course, then highest remaining proportion
-          const aToday = courseSubjectsToday[slot.courseId].has(a.subjectId) ? 1 : 0;
-          const bToday = courseSubjectsToday[slot.courseId].has(b.subjectId) ? 1 : 0;
-          if (aToday !== bToday) return aToday - bToday;
-          const aRatio = remQuota[a.subjectId] / totalQuota[a.subjectId];
-          const bRatio = remQuota[b.subjectId] / totalQuota[b.subjectId];
-          return bRatio - aRatio;
+          const aRatio = remQuota[a.subjectId] / Math.max(1, totalQuota[a.subjectId]);
+          const bRatio = remQuota[b.subjectId] / Math.max(1, totalQuota[b.subjectId]);
+          if (Math.abs(bRatio - aRatio) > 0.001) return bRatio - aRatio;
+          return remQuota[b.subjectId] - remQuota[a.subjectId];
         });
 
-      let chosenSub = null;
-      let chosenTeacher = null;
-
-      for (const cand of candidates) {
-        // Find qualified teachers (Primary first, then Backup) who are free in this period and under daily/weekly limits
+      const pairs = [];
+      for (const sub of subs) {
         const allocs = teacherAllocations
-          .filter(a => a.subjectId === cand.subjectId && a.status === 'Active')
+          .filter(a => a.subjectId === sub.subjectId && a.status === 'Active')
           .sort((a, b) => {
+            const aWk = teacherWeekCount[weekNum][a.teacherId] || 0;
+            const bWk = teacherWeekCount[weekNum][b.teacherId] || 0;
+            if (aWk !== bWk) return aWk - bWk;
             if (a.role !== b.role) return a.role === 'Primary' ? -1 : 1;
-            return (teacherWeekCount[weekNum][a.teacherId] || 0) - (teacherWeekCount[weekNum][b.teacherId] || 0);
+            return (teacherTotalCount[a.teacherId] || 0) - (teacherTotalCount[b.teacherId] || 0);
           });
 
         for (const al of allocs) {
           const tObj = teachers.find(t => t.teacherId === al.teacherId);
           if (!tObj || tObj.status !== 'Active') continue;
-          if (teacherBusyPeriod[slot.periodId].has(al.teacherId)) continue;
-          if ((teacherDayCount[al.teacherId] || 0) >= tObj.dailyLimit) continue;
-          if ((teacherWeekCount[weekNum][al.teacherId] || 0) >= tObj.weeklyLimit) continue;
+          if (usedTeachersToday.has(tObj.teacherId)) continue;
+          if (blockSize > tObj.dailyLimit) continue;
+          if ((teacherWeekCount[weekNum][tObj.teacherId] || 0) + blockSize > tObj.weeklyLimit) continue;
 
-          // Availability check (in strict mode, 'Unverified' or '-' would block; in Allow Preliminary mode, '-' blocks and 'Unverified' warns)
-          const availRow = availability.find(av => av.teacherId === al.teacherId);
+          const availRow = availability.find(av => av.teacherId === tObj.teacherId);
           const dayStatus = availRow ? availRow[cal.weekday] : 'Unverified';
           if (dayStatus === '-') continue;
           if (setup.unverifiedAvailabilityMode === 'Strict OK Only' && dayStatus !== 'OK') continue;
 
-          chosenSub = cand;
-          chosenTeacher = tObj;
-          break;
+          pairs.push({ sub, teacher: tObj });
         }
-        if (chosenSub) break;
       }
+      return pairs;
+    }
 
-      // Room selection: default room first, else any active free main/backup room
-      let chosenRoom = rooms.find(r => r.roomId === course.defaultRoomId && r.status === 'Active' && !roomBusyPeriod[slot.periodId].has(r.roomId));
-      if (!chosenRoom) {
-        chosenRoom = rooms.find(r => r.status === 'Active' && !roomBusyPeriod[slot.periodId].has(r.roomId));
+    // Order Bank Job & harder courses fairly so backtracking finds a valid 5-course assignment cleanly
+    const orderedCourses = [...mainCourses].sort((a, b) => {
+      const aOpts = getCandidatesForCourse(a).length;
+      const bOpts = getCandidatesForCourse(b).length;
+      return aOpts - bOpts;
+    });
+
+    function solveDay(idx) {
+      if (idx >= orderedCourses.length) return true;
+      const course = orderedCourses[idx];
+      const candidates = getCandidatesForCourse(course);
+      for (const pair of candidates) {
+        usedTeachersToday.add(pair.teacher.teacherId);
+        dayAssignments.set(course.courseId, pair);
+        if (solveDay(idx + 1)) return true;
+        usedTeachersToday.delete(pair.teacher.teacherId);
+        dayAssignments.delete(course.courseId);
       }
+      return false;
+    }
 
-      if (!chosenSub || !chosenTeacher || !chosenRoom) {
-        unscheduled.push({
-          unschedId: `UNS-${String(unscheduled.length + 1).padStart(4, '0')}`,
-          date: cal.date,
-          periodId: slot.periodId,
-          courseId: slot.courseId,
-          subjectId: chosenSub ? chosenSub.subjectId : 'NONE',
-          reason: !chosenSub ? 'Missing subject allocation or quota exhausted' : (!chosenTeacher ? 'No available qualified teacher within workload/conflict limits' : 'No available room')
+    const okDay = solveDay(0);
+    if (!okDay) {
+      for (const c of mainCourses) {
+        if (!dayAssignments.has(c.courseId)) {
+          for (const pId of c.allowedPeriods) {
+            unscheduled.push({
+              unschedId: `UNS-${String(unscheduled.length + 1).padStart(4, '0')}`,
+              date: cal.date,
+              periodId: pId,
+              courseId: c.courseId,
+              subjectId: 'NONE',
+              reason: `Backtracking could not allocate a non-conflicting course-day teacher block (daysLeft=${daysLeft})`
+            });
+          }
+        }
+      }
+    }
+
+    // Emit sessions ordered cleanly by Period (P1..P4) -> Course (C01..C05)
+    for (const period of setup.periods) {
+      for (const course of mainCourses) {
+        if (!course.allowedPeriods.includes(period.periodId)) continue;
+        const assign = dayAssignments.get(course.courseId);
+        if (!assign) continue;
+
+        const { sub: chosenSub, teacher: chosenTeacher } = assign;
+        const chosenRoom = rooms.find(r => r.roomId === course.defaultRoomId && r.status === 'Active');
+        if (!chosenRoom) continue;
+
+        remQuota[chosenSub.subjectId]--;
+        subSessionCounter[chosenSub.subjectId]++;
+        const sessNum = subSessionCounter[chosenSub.subjectId];
+
+        const chList = subChapList[chosenSub.subjectId] || [];
+        const bkList = subBookList[chosenSub.subjectId] || [];
+        let bookId = bkList.length ? bkList[0].bookId : 'PENDING';
+        let chapterId = 'PENDING';
+        let topicId = 'PENDING';
+        if (chList.length > 0) {
+          const totalSubSess = totalQuota[chosenSub.subjectId] || chList.length;
+          const chIdx = Math.min(chList.length - 1, Math.floor(((sessNum - 1) / totalSubSess) * chList.length));
+          const ch = chList[chIdx];
+          chapterId = ch.chapterId;
+          bookId = ch.bookId;
+          const chTopics = topics.filter(tp => tp.chapterId === ch.chapterId);
+          if (chTopics.length > 0) {
+            topicId = chTopics[(sessNum - 1) % chTopics.length].topicId;
+          }
+        }
+
+        const classId = `CLS-${String(classSeq++).padStart(4, '0')}`;
+        sessions.push({
+          classId,
+          courseId: course.courseId,
+          subjectId: chosenSub.subjectId,
+          teacherId: chosenTeacher.teacherId,
+          bookId,
+          chapterId,
+          topicId,
+          originalDate: cal.date,
+          scheduledDate: cal.date,
+          periodId: period.periodId,
+          startTime: period.startDisplay,
+          endTime: period.endDisplay,
+          duration: period.durationMin,
+          roomId: chosenRoom.roomId,
+          classType: 'Regular',
+          sessionNumber: sessNum,
+          originalRoutineId: `WR-${cal.weekday.slice(0, 3).toUpperCase()}-${period.periodId}-${course.courseId}`,
+          modificationReference: '',
+          classStatus: 'Planned',
+          completionDate: '',
+          actualDuration: '',
+          remarks: chosenSub.verificationStatus === 'Unverified'
+            ? 'Subject/Availability Unverified (Course-Day 1-Teacher Block)'
+            : 'Teacher availability Unverified (Course-Day 1-Teacher Block)',
+          createdDate: '2026-11-30',
+          lastModifiedDate: '2026-11-30'
         });
-        continue;
       }
+    }
 
-      // Update trackers
-      remQuota[chosenSub.subjectId]--;
-      subSessionCounter[chosenSub.subjectId]++;
-      const sessNum = subSessionCounter[chosenSub.subjectId];
-
-      teacherBusyPeriod[slot.periodId].add(chosenTeacher.teacherId);
-      roomBusyPeriod[slot.periodId].add(chosenRoom.roomId);
-      teacherDayCount[chosenTeacher.teacherId] = (teacherDayCount[chosenTeacher.teacherId] || 0) + 1;
-      teacherWeekCount[weekNum][chosenTeacher.teacherId] = (teacherWeekCount[weekNum][chosenTeacher.teacherId] || 0) + 1;
-      teacherTotalCount[chosenTeacher.teacherId]++;
-      courseSubjectsToday[slot.courseId].add(chosenSub.subjectId);
-
-      // Map session sequentially onto extracted Book -> Chapter -> Topic!
-      const chList = subChapList[chosenSub.subjectId] || [];
-      const bkList = subBookList[chosenSub.subjectId] || [];
-      let bookId = bkList.length ? bkList[0].bookId : 'PENDING';
-      let chapterId = 'PENDING';
-      let topicId = 'PENDING';
-      if (chList.length > 0) {
-        // Spread sessions evenly across all chapters of that subject in logical ascending order
-        const totalSubSess = totalQuota[chosenSub.subjectId] || chList.length;
-        const chIdx = Math.min(chList.length - 1, Math.floor(((sessNum - 1) / totalSubSess) * chList.length));
-        const ch = chList[chIdx];
-        chapterId = ch.chapterId;
-        bookId = ch.bookId;
-        const chTopics = topics.filter(tp => tp.chapterId === ch.chapterId);
-        if (chTopics.length > 0) {
-          topicId = chTopics[(sessNum - 1) % chTopics.length].topicId;
-        }
-      }
-
-      const classId = `CLS-${String(classSeq++).padStart(4, '0')}`;
-      sessions.push({
-        classId,
-        courseId: course.courseId,
-        subjectId: chosenSub.subjectId,
-        teacherId: chosenTeacher.teacherId,
-        bookId,
-        chapterId,
-        topicId,
-        originalDate: cal.date,
-        scheduledDate: cal.date,
-        periodId: period.periodId,
-        startTime: period.startDisplay,
-        endTime: period.endDisplay,
-        duration: period.durationMin,
-        roomId: chosenRoom.roomId,
-        classType: 'Regular',
-        sessionNumber: sessNum,
-        originalRoutineId: `WR-${cal.weekday.slice(0, 3).toUpperCase()}-${period.periodId}-${course.courseId}`,
-        modificationReference: '',
-        classStatus: 'Planned',
-        completionDate: '',
-        actualDuration: '',
-        remarks: chosenSub.verificationStatus === 'Unverified'
-          ? 'Subject/Availability Unverified (Pending Admin/Image Verification)'
-          : 'Teacher availability Unverified (Pending Image)',
-        createdDate: '2026-11-30',
-        lastModifiedDate: '2026-11-30'
-      });
+    // Update weekly & total teacher counters per course-day block
+    for (const [cId, assign] of dayAssignments.entries()) {
+      const cObj = mainCourses.find(c => c.courseId === cId);
+      const cnt = cObj.dailyTarget;
+      teacherWeekCount[weekNum][assign.teacher.teacherId] += cnt;
+      teacherTotalCount[assign.teacher.teacherId] += cnt;
     }
   }
 
-  // 12. Build Master Weekly Routine Template (7 days x 18 slots = 126 slots derived from Week 1 of generated sessions, plus verification)
+  // 12. Build Master Weekly Routine Template (7 days x 18 slots = 126 slots derived from Week 1)
   const weeklyRoutine = sessions.slice(0, 126).map((s, idx) => {
     const dt = s.scheduledDate;
     return {
@@ -670,25 +661,27 @@ function main() {
     };
   });
 
-  // 13. Short Course sample/configurable entries (excluded from 3,258 main total)
+  // 13. Short Course sample entry (uses free Room 105 P1 slot & a teacher free on 2026-11-15)
+  const busyOnNov15 = new Set(sessions.filter(s => s.scheduledDate === '2026-11-15').map(s => s.teacherId));
+  const freeScTeacher = teachers.find(t => !busyOnNov15.has(t.teacherId))?.teacherId || 'T014';
   const shortCourseSessions = [
     {
       classId: 'SC-001',
       courseId: 'S01',
       shortCourseTitle: 'Short Course 1 (স্বাস্থ্য সহকারী / Custom)',
       subjectName: 'স্বাস্থ্য সংক্রান্ত তথ্যাবলি ও MCQ',
-      teacherId: 'T012',
+      teacherId: freeScTeacher,
       scheduledDate: '2026-11-15',
       periodId: 'P1',
       startTime: '03:00',
       endTime: '05:00',
       duration: 120,
-      roomId: 'R106',
+      roomId: 'R105',
       bookId: books.find(b => b.sourceFileId === 'FILE-05')?.bookId || 'PENDING',
       chapterId: chapters.find(c => c.courseId === 'S01')?.chapterId || 'PENDING',
       topicId: topics.find(t => t.courseId === 'S01')?.topicId || 'PENDING',
       classStatus: 'Planned',
-      remarks: 'Sample Short Course 1 slot — shares teacher/room conflict detection; excluded from 3,258 main total.'
+      remarks: 'Sample Short Course 1 slot (Room 105 P1 free slot; excluded from 3,258 main total).'
     }
   ];
 

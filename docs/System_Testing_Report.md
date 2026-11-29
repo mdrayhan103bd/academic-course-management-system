@@ -9,9 +9,9 @@ Executed directly against `Complete_Academic_Management_System.xlsx` inside Micr
 | Test 03 | Daily Schedule (18 main classes on 2026-11-01) | **PASS** | Daily Routine!G4 = 18 |
 | Test 04 | Teacher Double-Booking Conflict Detection | **PASS** | CNF-01 detected 2 conflicting rows when T-ID duplicated in same Date+Period |
 | Test 05 | Room Double-Booking Conflict Detection | **PASS** | CNF-02 detected 2 conflicting rows when Room ID duplicated in same Date+Period |
-| Test 06 | Teacher Unavailable Weekday Detection (-) | **PASS** | CNF-04 detected 1 unavailable-day assignments when T012 Sunday set to '-' |
+| Test 06 | Teacher Unavailable Weekday Detection (-) | **PASS** | CNF-04 detected 4 unavailable-day assignments when T002 Sunday set to '-' |
 | Test 07 | Class Completion Propagation Across All Modules | **PASS** | Dashboard=1, Subject=1, Teacher=1, Book=1, Chapter=1 |
-| Test 08 | Manual Editing Updates Downstream Reports | **PASS** | Room Report R106 usage dynamically updated to 1 |
+| Test 08 | Manual Editing Updates Downstream Reports | **PASS** | Room Report R105 usage dynamically updated from 362 to 363 |
 | Test 09 | Short Course Operational Conflict + 3,258 Isolation | **PASS** | SC conflict=TEACHER CONFLICT, MainTotal remains 3258 |
 | Test 10 | Relational Data Integrity & 0 Critical Hard-Constraint Violations | **PASS** | Clean-state Critical Conflicts = 0 |
 | Test 11 | Unscheduled Classes Handling & Explanation | **PASS** | Unscheduled Classes!B4 detected 1 impossible session with explicit reason |

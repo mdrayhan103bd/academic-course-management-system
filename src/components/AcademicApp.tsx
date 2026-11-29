@@ -182,7 +182,7 @@ export default function AcademicApp({
   const [scDate, setScDate] = useState('2026-11-05');
   const [scPeriod, setScPeriod] = useState('P1');
   const [scTeacher, setScTeacher] = useState(initialDb.teachers[0]?.teacherId || 'T001');
-  const [scRoom, setScRoom] = useState(initialDb.rooms[5]?.roomId || initialDb.rooms[0]?.roomId || 'R106');
+  const [scRoom, setScRoom] = useState(initialDb.rooms[4]?.roomId || initialDb.rooms[0]?.roomId || 'R105');
 
   // Save helper with localStorage persistence
   const updateDb = (updater: (prev: AcademicDB) => AcademicDB) => {
@@ -1646,7 +1646,7 @@ export default function AcademicApp({
             <h2 className="font-bold text-[#1B365D] text-lg">ব্যবহারকারী নির্দেশিকা (Complete User Guide — Bangla)</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs leading-relaxed">
               {[
-                ['Section A: সিস্টেম পরিচিতি', '৫টি মেইন কোর্স (BCS, Bank Job, Primary, NTRCA, ১১–২০তম গ্রেড), ২টি শর্ট কোর্স, ১৬ জন শিক্ষক, ৭টি রুম, ৪৪টি বই, ৬৩৯টি অধ্যায় ও ৮৯৩টি টপিকসহ ১৮১ দিনের (৩,২৫৮টি ক্লাস) সম্পূর্ণ রুটিন ও ট্র্যাকিং।'],
+                ['Section A: সিস্টেম পরিচিতি', '৫টি মেইন কোর্স (BCS, Bank Job, Primary, NTRCA, ১১–২০তম গ্রেড), ২টি শর্ট কোর্স, ১৬ জন শিক্ষক, ৫টি রুম (Room 101–105), ৪৪টি বই, ৬৩৯টি অধ্যায় ও ৮৯৩টি টপিকসহ ১৮১ দিনের (৩,২৫৮টি ক্লাস) সম্পূর্ণ রুটিন ও ট্র্যাকিং।'],
                 ['Section B: প্রাথমিক সেটআপ', 'Courses, Holidays & Setup ট্যাবে বা Excel-এর 03. Setup শিটে তারিখ, ৪টি পিরিয়ড (03:00–11:00 PM/AM), এবং কোর্সভিত্তিক সময়সীমা কনফিগারযোগ্য।'],
                 ['Section C: বই ও সূচিপত্র', '৫টি Word ফাইল থেকে সম্পূর্ণ সূচিপত্র কোনো ডুপ্লিকেট বা অধ্যায় বাদ না দিয়ে Books & TOC মডিউলে সংরক্ষিত।'],
                 ['Section D: ক্লাস বণ্টন', 'Class Distribution-এ Approved Classes পরিবর্তন করলে SUM(Approved) = 724 / 362 যাচাই করে।'],

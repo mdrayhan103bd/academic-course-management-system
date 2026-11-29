@@ -86,7 +86,7 @@ export default function SetupCoursesTab({
       dailyTarget: 0,
       weeklyTarget: 0,
       sixMonthTarget: 0,
-      defaultRoomId: 'R106',
+      defaultRoomId: 'R105',
       status: 'Active',
       remarks: 'Added via Web Setup Console'
     };

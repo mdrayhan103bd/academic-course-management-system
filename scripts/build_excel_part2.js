@@ -260,8 +260,8 @@ function buildPart2(wb, db) {
   styleTableHeader(ws18.getRow(5), 11, COLORS.SLATE);
 
   const scSlots = [
-    ['S01', 'Short Course', 'স্বাস্থ্য সহকারী / Custom (Configurable)', new Date('2026-11-15T00:00:00Z'), new Date('2027-02-15T00:00:00Z'), 'Sun, Tue, Thu', 'R106', 'T012', 'Planned'],
-    ['S02', 'Short Course 2', 'To Be Configured (Custom Slot 2)', new Date('2027-01-01T00:00:00Z'), new Date('2027-03-31T00:00:00Z'), 'TBD', 'R107', 'T001', 'Planned']
+    ['S01', 'Short Course', 'স্বাস্থ্য সহকারী / Custom (Configurable)', new Date('2026-11-15T00:00:00Z'), new Date('2027-02-15T00:00:00Z'), 'Room 105 (P1-P2)', 'R105', 'T014', 'Planned'],
+    ['S02', 'Short Course 2', 'To Be Configured (Custom Slot 2)', new Date('2027-01-01T00:00:00Z'), new Date('2027-03-31T00:00:00Z'), 'Room 105 (P1-P2)', 'R105', 'T001', 'Planned']
   ];
   scSlots.forEach((sc, i) => {
     const rNum = 6 + i;
@@ -720,14 +720,16 @@ function buildPart2(wb, db) {
       styleDataCell(r.getCell(col), { isFormula: col > 1, align: [2, 3].includes(col) ? 'left' : 'center', bold: col <= 2, numFmt: col === 11 ? '0.0%' : (col >= 4 ? '#,##0' : null), alt: idx % 2 === 1 });
     }
   });
-  const tot25 = ws25.getRow(12);
+  const r25LastRow = 4 + db.rooms.length;
+  const r25TotRow = r25LastRow + 1;
+  const tot25 = ws25.getRow(r25TotRow);
   tot25.getCell(1).value = 'TOTAL';
   [4, 5, 6, 7, 8, 9, 10].forEach(c => {
     const L = colLetter(c);
-    tot25.getCell(c).value = { formula: `=SUM(${L}5:${L}11)` };
+    tot25.getCell(c).value = { formula: `=SUM(${L}5:${L}${r25LastRow})` };
     tot25.getCell(c).numFmt = '#,##0'; tot25.getCell(c).alignment = { vertical: 'middle', horizontal: 'center' };
   });
-  tot25.getCell(11).value = { formula: '=IFERROR(E12/J12,0)' };
+  tot25.getCell(11).value = { formula: `=IFERROR(E${r25TotRow}/J${r25TotRow},0)` };
   tot25.getCell(11).numFmt = '0.0%'; tot25.getCell(11).alignment = { vertical: 'middle', horizontal: 'center' };
   styleTotalRow(tot25, 11);
 
@@ -768,7 +770,7 @@ function buildPart2(wb, db) {
 
   const rules20 = [
     ['CNF-01', 'Teacher Double-Booking', `=COUNTIF(${SESS}!$AH$5:$AH$${SESS_MAX_ROW},"Teacher double-booked")`, 'Critical', '19. Class Sessions', 'Same teacher assigned to 2+ classes in same date & period', 'Reassign Backup teacher in Class Sessions'],
-    ['CNF-02', 'Room Double-Booking', `=COUNTIF(${SESS}!$AH$5:$AH$${SESS_MAX_ROW},"Room double-booked")`, 'Critical', '19. Class Sessions', 'Same room assigned to 2+ classes in same date & period', 'Move one class to Room 106/107 or free room'],
+    ['CNF-02', 'Room Double-Booking', `=COUNTIF(${SESS}!$AH$5:$AH$${SESS_MAX_ROW},"Room double-booked")`, 'Critical', '19. Class Sessions', 'Same room assigned to 2+ classes in same date & period', 'Move class to a free slot in Room 105 (P1-P2) or free room'],
     ['CNF-03', 'Unauthorized Course Time', `=COUNTIF(${SESS}!$AH$5:$AH$${SESS_MAX_ROW},"Unauthorized course period")`, 'Critical', '03. Setup / 19. Class Sessions', 'e.g. Bank Job scheduled outside P3 (07:00) & P4 (09:00)', 'Reschedule to permitted period'],
     ['CNF-04', 'Teacher Unavailable (-)', `=COUNTIF(${SESS}!$AH$5:$AH$${SESS_MAX_ROW},"Teacher unavailable on weekday")`, 'Critical', '08. Teacher Availability', 'Teacher assigned on a weekday marked "-" (Not Available)', 'Assign available Backup teacher'],
     ['CNF-05', 'Daily Workload Exceeded', `=COUNTIF(${SESS}!$AH$5:$AH$${SESS_MAX_ROW},"Daily teacher limit exceeded")`, 'Critical', '06. Teacher Database', 'Teacher exceeds Max Daily Class Limit', 'Redistribute daily classes'],
@@ -988,7 +990,7 @@ function buildPart2(wb, db) {
     ['tblTOC', 'chapterId', 'STRING(12)', 'NO', 'tblChapters.chapterId', 'Required', 'Parent chapter/lecture identifier', 'CHP-0001..CHP-0639'],
     ['tblClassDistribution', 'distId', 'STRING(10)', 'YES', '—', 'Required', 'Subject-wise quota proposal record', 'CD-01..CD-40'],
     ['tblClassDistribution', 'approvedClasses', 'INTEGER', 'NO', 'tblSubjects.subjectId', 'Required', 'Admin-approved 6-month class quota', 'SUM per course = 724 or 362'],
-    ['tblRooms', 'roomId', 'STRING(10)', 'YES', '—', 'Required', 'Unique classroom identifier', 'R101..R107'],
+    ['tblRooms', 'roomId', 'STRING(10)', 'YES', '—', 'Required', 'Unique classroom identifier (5 Classrooms)', 'R101..R105'],
     ['tblClassSessions', 'classId', 'STRING(12)', 'YES', '—', 'Required', 'Central scheduled session primary key', 'CLS-0001..CLS-3258+'],
     ['tblClassSessions', 'courseId', 'STRING(10)', 'NO', 'tblCourses.courseId', 'Required', 'Course foreign key', 'C01..C05, S01..S02'],
     ['tblClassSessions', 'subjectId', 'STRING(10)', 'NO', 'tblSubjects.subjectId', 'Required', 'Subject foreign key', 'SUB-01..SUB-40'],
@@ -996,7 +998,7 @@ function buildPart2(wb, db) {
     ['tblClassSessions', 'bookId / chapterId / topicId', 'STRING(12)', 'NO', 'tblBooks / tblChapters / tblTOC', 'Optional', 'Academic content traceability keys', 'BK-xxx / CHP-xxxx / TOP-xxxx / PENDING'],
     ['tblClassSessions', 'scheduledDate', 'DATE', 'NO', '—', 'Required', 'Active scheduled session date', '2026-11-01..2027-04-30'],
     ['tblClassSessions', 'periodId', 'STRING(4)', 'NO', 'Setup.PeriodID', 'Required', 'Daily period slot', 'P1 | P2 | P3 | P4'],
-    ['tblClassSessions', 'roomId', 'STRING(10)', 'NO', 'tblRooms.roomId', 'Required', 'Classroom foreign key', 'R101..R107'],
+    ['tblClassSessions', 'roomId', 'STRING(10)', 'NO', 'tblRooms.roomId', 'Required', 'Classroom foreign key (5 Classrooms)', 'R101..R105'],
     ['tblClassSessions', 'classStatus', 'ENUM', 'NO', '—', 'Required', 'Lifecycle status of session', 'Planned | Completed | Cancelled | Rescheduled | Pending'],
     ['tblHolidays', 'holidayId', 'STRING(10)', 'YES', '—', 'Required', 'Special closure/holiday record', 'HOL-01..'],
     ['tblAuditLog', 'changeId', 'STRING(12)', 'YES', '—', 'Required', 'Immutable modification log entry', 'AUD-0001..']
