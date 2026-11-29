@@ -1,0 +1,1083 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import {
+  LayoutDashboard, Calendar, CalendarDays, ClipboardCheck, Layers,
+  Users, BookOpen, Building2, AlertTriangle, HelpCircle,
+  Download, Printer, RotateCcw, CheckCircle2, Search, ShieldAlert
+} from 'lucide-react';
+import { AcademicDB, AvailCode, ClassSession, Weekday } from '@/lib/types';
+import { exportToCSV, exportToJSON, getMonthLabel, validateDatabase } from '@/lib/engine';
+
+type TabKey =
+  | 'dashboard'
+  | 'daily'
+  | 'weekly'
+  | 'sessions'
+  | 'distribution'
+  | 'teachers'
+  | 'toc'
+  | 'short'
+  | 'conflicts'
+  | 'guide';
+
+const WEEKDAYS: Weekday[] = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+const MONTHS = ['Nov 2026', 'Dec 2026', 'Jan 2027', 'Feb 2027', 'Mar 2027', 'Apr 2027'];
+
+function Badge({ text }: { text: string }) {
+  const cls =
+    text === 'Completed' || text === 'OK' || text === 'Active' || text === 'Verified'
+      ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+      : text === 'Warning' || text === 'Unverified' || text === 'Rescheduled' || text === 'Pending' || text === 'Pending Admin Approval'
+      ? 'bg-amber-100 text-amber-800 border-amber-200'
+      : text === 'Critical' || text === 'CONFLICT' || text === 'Cancelled' || text === 'MISMATCH' || text === '-'
+      ? 'bg-rose-100 text-rose-800 border-rose-200'
+      : 'bg-sky-100 text-sky-800 border-sky-200';
+  return <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold border ${cls}`}>{text}</span>;
+}
+
+export default function AcademicApp({
+  initialDb,
+  onReset
+}: {
+  initialDb: AcademicDB;
+  onReset: () => void;
+}) {
+  const [db, setDb] = useState<AcademicDB>(initialDb);
+  const [tab, setTab] = useState<TabKey>('dashboard');
+
+  // Dashboard filters
+  const [fCourse, setFCourse] = useState('All');
+  const [fSubject, setFSubject] = useState('All');
+  const [fTeacher, setFTeacher] = useState('All');
+  const [fMonth, setFMonth] = useState('All');
+  const [fRoom, setFRoom] = useState('All');
+  const [fStatus, setFStatus] = useState('All');
+
+  // Daily routine date & weekly filter
+  const [dailyDate, setDailyDate] = useState(db.setup.startDate);
+  const [weeklyDay, setWeeklyDay] = useState<string>('Saturday');
+  const [weeklyCourse, setWeeklyCourse] = useState<string>('All');
+
+  // Sessions & TOC pagination/search
+  const [sessSearch, setSessSearch] = useState('');
+  const [sessPage, setSessPage] = useState(0);
+  const [tocSearch, setTocSearch] = useState('');
+  const [tocFile, setTocFile] = useState('All');
+
+  // Save helper with localStorage persistence
+  const updateDb = (updater: (prev: AcademicDB) => AcademicDB) => {
+    setDb(prev => {
+      const next = updater(prev);
+      try {
+        localStorage.setItem('ams_db_override_v2', JSON.stringify(next));
+      } catch {
+        // Ignore quota errors if browser storage is full
+      }
+      return next;
+    });
+  };
+
+  // Lookup maps
+  const courseMap = useMemo(() => new Map(db.courses.map(c => [c.courseId, c])), [db.courses]);
+  const subjectMap = useMemo(() => new Map(db.subjects.map(s => [s.subjectId, s])), [db.subjects]);
+  const teacherMap = useMemo(() => new Map(db.teachers.map(t => [t.teacherId, t])), [db.teachers]);
+  const roomMap = useMemo(() => new Map(db.rooms.map(r => [r.roomId, r])), [db.rooms]);
+  const bookMap = useMemo(() => new Map(db.books.map(b => [b.bookId, b])), [db.books]);
+  const chapterMap = useMemo(() => new Map(db.chapters.map(c => [c.chapterId, c])), [db.chapters]);
+
+  // Real-time 20-rule conflict validation
+  const validation = useMemo(() => validateDatabase(db), [db]);
+
+  // Filtered sessions for Dashboard
+  const filteredSessions = useMemo(() => {
+    return db.classSessions.filter(s => {
+      if (fCourse !== 'All' && courseMap.get(s.courseId)?.courseName !== fCourse) return false;
+      if (fSubject !== 'All' && subjectMap.get(s.subjectId)?.subjectName !== fSubject) return false;
+      if (fTeacher !== 'All' && teacherMap.get(s.teacherId)?.teacherName !== fTeacher) return false;
+      if (fMonth !== 'All' && getMonthLabel(s.scheduledDate) !== fMonth) return false;
+      if (fRoom !== 'All' && roomMap.get(s.roomId)?.roomName !== fRoom) return false;
+      if (fStatus !== 'All' && s.classStatus !== fStatus) return false;
+      return true;
+    });
+  }, [db.classSessions, fCourse, fSubject, fTeacher, fMonth, fRoom, fStatus, courseMap, subjectMap, teacherMap, roomMap]);
+
+  // Aggregate KPI metrics
+  const metrics = useMemo(() => {
+    const active = db.classSessions;
+    const planned = active.filter(s => s.classStatus === 'Planned').length;
+    const completed = active.filter(s => s.classStatus === 'Completed').length;
+    const cancelled = active.filter(s => s.classStatus === 'Cancelled').length;
+    const rescheduled = active.filter(s => s.classStatus === 'Rescheduled').length;
+    const remaining = active.filter(s => ['Planned', 'Pending', 'Rescheduled'].includes(s.classStatus)).length;
+    return { planned, completed, cancelled, rescheduled, remaining, total: active.length };
+  }, [db.classSessions]);
+
+  // Actions
+  const handleStatusChange = (classId: string, newStatus: ClassSession['classStatus']) => {
+    updateDb(prev => {
+      const target = prev.classSessions.find(x => x.classId === classId);
+      if (!target) return prev;
+      const oldVal = target.classStatus;
+      const today = new Date().toISOString().slice(0, 10);
+      return {
+        ...prev,
+        classSessions: prev.classSessions.map(s =>
+          s.classId === classId
+            ? { ...s, classStatus: newStatus, completionDate: newStatus === 'Completed' ? today : s.completionDate, lastModifiedDate: today }
+            : s
+        ),
+        auditLog: [
+          {
+            changeId: `AUD-${String(prev.auditLog.length + 1).padStart(4, '0')}`,
+            classId,
+            oldValue: oldVal,
+            newValue: newStatus,
+            changedField: 'Class Status',
+            modifiedBy: 'Web Admin',
+            modificationDate: today,
+            reason: 'Status updated in Web Console'
+          },
+          ...prev.auditLog
+        ]
+      };
+    });
+  };
+
+  const handleSessionFieldEdit = (classId: string, field: 'teacherId' | 'roomId' | 'periodId' | 'scheduledDate', value: string) => {
+    updateDb(prev => {
+      const target = prev.classSessions.find(x => x.classId === classId);
+      if (!target) return prev;
+      const oldVal = String(target[field]);
+      const today = new Date().toISOString().slice(0, 10);
+      const periodObj = prev.setup.periods.find(p => p.periodId === (field === 'periodId' ? value : target.periodId));
+      return {
+        ...prev,
+        classSessions: prev.classSessions.map(s =>
+          s.classId === classId
+            ? {
+                ...s,
+                [field]: value,
+                startTime: periodObj?.startDisplay || s.startTime,
+                endTime: periodObj?.endDisplay || s.endTime,
+                lastModifiedDate: today
+              }
+            : s
+        ),
+        auditLog: [
+          {
+            changeId: `AUD-${String(prev.auditLog.length + 1).padStart(4, '0')}`,
+            classId,
+            oldValue: oldVal,
+            newValue: value,
+            changedField: field,
+            modifiedBy: 'Web Admin',
+            modificationDate: today,
+            reason: `Edited ${field} via Web Console`
+          },
+          ...prev.auditLog
+        ]
+      };
+    });
+  };
+
+  const handleToggleAvail = (teacherId: string, day: Weekday) => {
+    const order: AvailCode[] = ['OK', '-', 'Unverified'];
+    updateDb(prev => ({
+      ...prev,
+      availability: prev.availability.map(a => {
+        if (a.teacherId !== teacherId) return a;
+        const nextCode = order[(order.indexOf(a[day]) + 1) % order.length];
+        return { ...a, [day]: nextCode, verificationStatus: nextCode === 'Unverified' ? 'Unverified' : 'Verified (Web)' };
+      })
+    }));
+  };
+
+  const handleDistributionChange = (distId: string, newApproved: number) => {
+    updateDb(prev => ({
+      ...prev,
+      classDistribution: prev.classDistribution.map(d =>
+        d.distId === distId
+          ? { ...d, approvedClasses: newApproved, adjustment: newApproved - d.proposedClasses, approvalStatus: 'Modified (Pending Save)' }
+          : d
+      )
+    }));
+  };
+
+  const navItems: { key: TabKey; label: string; icon: React.ReactNode }[] = [
+    { key: 'dashboard', label: 'Executive Dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
+    { key: 'daily', label: 'Daily Routine', icon: <Calendar className="w-4 h-4" /> },
+    { key: 'weekly', label: 'Weekly Routine', icon: <CalendarDays className="w-4 h-4" /> },
+    { key: 'sessions', label: 'Class Sessions (3,258)', icon: <ClipboardCheck className="w-4 h-4" /> },
+    { key: 'distribution', label: 'Class Distribution', icon: <Layers className="w-4 h-4" /> },
+    { key: 'teachers', label: 'Teachers & Availability', icon: <Users className="w-4 h-4" /> },
+    { key: 'toc', label: 'Books & TOC (893)', icon: <BookOpen className="w-4 h-4" /> },
+    { key: 'short', label: 'Rooms & Short Courses', icon: <Building2 className="w-4 h-4" /> },
+    { key: 'conflicts', label: 'Conflicts & Audit Log', icon: <AlertTriangle className="w-4 h-4" /> },
+    { key: 'guide', label: 'User Guide (বাংলা)', icon: <HelpCircle className="w-4 h-4" /> }
+  ];
+
+  // Filtered TOC
+  const filteredToc = useMemo(() => {
+    const q = tocSearch.trim().toLowerCase();
+    return db.tocEntries.filter(t => {
+      if (tocFile !== 'All' && t.fileId !== tocFile) return false;
+      if (!q) return true;
+      return (
+        t.topicName.toLowerCase().includes(q) ||
+        t.chapterName.toLowerCase().includes(q) ||
+        t.subjectName.toLowerCase().includes(q) ||
+        t.bookName.toLowerCase().includes(q)
+      );
+    });
+  }, [db.tocEntries, tocFile, tocSearch]);
+
+  // Filtered Class Sessions list
+  const searchedSessions = useMemo(() => {
+    const q = sessSearch.trim().toLowerCase();
+    return filteredSessions.filter(s => {
+      if (!q) return true;
+      const cName = courseMap.get(s.courseId)?.courseName.toLowerCase() || '';
+      const subName = subjectMap.get(s.subjectId)?.subjectName.toLowerCase() || '';
+      const tName = teacherMap.get(s.teacherId)?.teacherName.toLowerCase() || '';
+      return s.classId.toLowerCase().includes(q) || s.scheduledDate.includes(q) || cName.includes(q) || subName.includes(q) || tName.includes(q);
+    });
+  }, [filteredSessions, sessSearch, courseMap, subjectMap, teacherMap]);
+
+  return (
+    <div className="min-h-screen flex flex-col lg:flex-row bg-[#F4F6F9]">
+      {/* Sidebar */}
+      <aside className="w-full lg:w-64 bg-[#1B365D] text-white shrink-0 flex flex-col">
+        <div className="p-4 border-b border-white/15">
+          <div className="text-xs uppercase tracking-wider text-sky-200 font-semibold">Academic System v2.0</div>
+          <h1 className="text-base font-bold mt-1 leading-snug">৬ মাসের কোর্স রুটিন ও একাডেমিক ম্যানেজমেন্ট</h1>
+          <div className="text-[11px] text-slate-300 mt-1">01 Nov 2026 – 30 Apr 2027 (181 Days)</div>
+        </div>
+        <nav className="p-2 flex-1 space-y-1 overflow-y-auto">
+          {navItems.map(item => (
+            <button
+              key={item.key}
+              onClick={() => setTab(item.key)}
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition ${
+                tab === item.key ? 'bg-white text-[#1B365D] shadow-sm' : 'text-slate-200 hover:bg-white/10'
+              }`}
+            >
+              {item.icon}
+              <span className="truncate">{item.label}</span>
+              {item.key === 'conflicts' && validation.criticalCount > 0 && (
+                <span className="ml-auto bg-rose-500 text-white text-[10px] px-1.5 py-0.5 rounded-full">{validation.criticalCount}</span>
+              )}
+            </button>
+          ))}
+        </nav>
+        <div className="p-3 border-t border-white/15 space-y-2 text-xs">
+          <button
+            onClick={() => exportToJSON('academic_db_export.json', db)}
+            className="w-full flex items-center justify-center gap-1.5 bg-white/10 hover:bg-white/20 py-1.5 rounded text-white font-medium"
+          >
+            <Download className="w-3.5 h-3.5" /> Export Full JSON
+          </button>
+          <button
+            onClick={() => {
+              localStorage.removeItem('ams_db_override_v2');
+              onReset();
+            }}
+            className="w-full flex items-center justify-center gap-1.5 bg-rose-500/20 hover:bg-rose-500/30 py-1.5 rounded text-rose-100 font-medium"
+          >
+            <RotateCcw className="w-3.5 h-3.5" /> Reset to Synced Excel DB
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <main className="flex-1 p-4 lg:p-6 overflow-x-hidden">
+        {/* Top Missing/Unverified Data Alert */}
+        <div className="mb-4 bg-amber-50 border border-amber-200 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-900 no-print">
+          <div className="flex items-start gap-2">
+            <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-bold">Source Verification Notice:</span> 5 local <code>.docx</code> files extracted (639 chapters, 893 topics).
+              <span className="font-semibold"> Bank Job Word TOC</span> (Drive link inaccessible) and <span className="font-semibold">Updated Teacher Availability Image</span> (local folder empty) are flagged <Badge text="Unverified" /> — no data fabricated.
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Badge text={validation.criticalCount === 0 ? 'OK' : 'Critical'} />
+            <span className="font-semibold">{validation.criticalCount} Critical / {validation.warningCount} Warn</span>
+          </div>
+        </div>
+
+        {/* DASHBOARD TAB */}
+        {tab === 'dashboard' && (
+          <div className="space-y-5">
+            {/* Filters */}
+            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h2 className="font-bold text-[#1B365D] text-sm">Interactive Filters (সব রিপোর্ট ও চার্ট ফিল্টার করুন)</h2>
+                <span className="text-xs font-semibold text-sky-700 bg-sky-50 px-2.5 py-1 rounded-full">
+                  Matched Sessions: {filteredSessions.length.toLocaleString()} / {db.classSessions.length.toLocaleString()}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
+                <select value={fCourse} onChange={e => setFCourse(e.target.value)} className="border rounded-lg px-2.5 py-1.5 bg-amber-50/50">
+                  <option value="All">Course: All</option>
+                  {db.courses.map(c => <option key={c.courseId} value={c.courseName}>{c.courseName}</option>)}
+                </select>
+                <select value={fSubject} onChange={e => setFSubject(e.target.value)} className="border rounded-lg px-2.5 py-1.5 bg-amber-50/50">
+                  <option value="All">Subject: All</option>
+                  {[...new Set(db.subjects.map(s => s.subjectName))].map(sn => <option key={sn} value={sn}>{sn}</option>)}
+                </select>
+                <select value={fTeacher} onChange={e => setFTeacher(e.target.value)} className="border rounded-lg px-2.5 py-1.5 bg-amber-50/50">
+                  <option value="All">Teacher: All</option>
+                  {db.teachers.map(t => <option key={t.teacherId} value={t.teacherName}>{t.teacherName}</option>)}
+                </select>
+                <select value={fMonth} onChange={e => setFMonth(e.target.value)} className="border rounded-lg px-2.5 py-1.5 bg-amber-50/50">
+                  <option value="All">Month: All</option>
+                  {MONTHS.map(m => <option key={m} value={m}>{m}</option>)}
+                </select>
+                <select value={fRoom} onChange={e => setFRoom(e.target.value)} className="border rounded-lg px-2.5 py-1.5 bg-amber-50/50">
+                  <option value="All">Room: All</option>
+                  {db.rooms.map(r => <option key={r.roomId} value={r.roomName}>{r.roomName}</option>)}
+                </select>
+                <select value={fStatus} onChange={e => setFStatus(e.target.value)} className="border rounded-lg px-2.5 py-1.5 bg-amber-50/50">
+                  <option value="All">Status: All</option>
+                  {['Planned', 'Completed', 'Cancelled', 'Rescheduled', 'Pending'].map(st => <option key={st} value={st}>{st}</option>)}
+                </select>
+              </div>
+            </div>
+
+            {/* 10 Summary Cards */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              {[
+                { label: 'Total Courses', val: db.courses.length, sub: '5 Main + 2 Short', color: 'border-t-[#1B365D]' },
+                { label: 'Total Teachers', val: db.teachers.length, sub: 'Unique IDs (No Duplicates)', color: 'border-t-[#1B365D]' },
+                { label: 'Total Subjects', val: db.subjects.length, sub: 'Course-Subject Slots', color: 'border-t-[#1B365D]' },
+                { label: 'Total Books', val: db.books.length, sub: 'From 5 Word Files + Pending', color: 'border-t-sky-600' },
+                { label: 'Chapters / Topics', val: `${db.chapters.length} / ${db.topics.length}`, sub: 'Extracted TOC Hierarchy', color: 'border-t-sky-600' },
+                { label: 'Planned Classes', val: metrics.planned.toLocaleString(), sub: 'Main 6-Month Schedule', color: 'border-t-blue-600' },
+                { label: 'Completed Classes', val: metrics.completed.toLocaleString(), sub: `${((metrics.completed / metrics.total) * 100).toFixed(1)}% Done`, color: 'border-t-emerald-600' },
+                { label: 'Remaining Classes', val: metrics.remaining.toLocaleString(), sub: 'Outstanding Active', color: 'border-t-cyan-600' },
+                { label: 'Cancelled Classes', val: metrics.cancelled.toLocaleString(), sub: 'Excluded from Done', color: 'border-t-rose-600' },
+                { label: 'Critical Conflicts', val: validation.criticalCount, sub: `${validation.warningCount} Unverified Warn`, color: validation.criticalCount === 0 ? 'border-t-emerald-600' : 'border-t-rose-600' }
+              ].map((card, i) => (
+                <div key={i} className={`bg-white rounded-xl border border-slate-200 border-t-4 ${card.color} p-3.5 shadow-sm`}>
+                  <div className="text-xs font-medium text-slate-500">{card.label}</div>
+                  <div className="text-xl font-bold text-[#1B365D] mt-1">{card.val}</div>
+                  <div className="text-[11px] text-slate-400 mt-0.5">{card.sub}</div>
+                </div>
+              ))}
+            </div>
+
+            {/* Course Overview & Monthly Breakdown */}
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+              <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                <h3 className="font-bold text-[#1B365D] text-sm mb-3">Course-wise 6-Month Overview (কোর্সভিত্তিক সারসংক্ষেপ)</h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="bg-[#1B365D] text-white">
+                        <th className="p-2 text-left rounded-tl-lg">Course</th>
+                        <th className="p-2 text-center">Daily</th>
+                        <th className="p-2 text-center">Weekly</th>
+                        <th className="p-2 text-center">6M Total</th>
+                        <th className="p-2 text-center">Completed</th>
+                        <th className="p-2 text-center rounded-tr-lg">% Done</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {db.courses.filter(c => c.courseType === 'Main').map(c => {
+                        const list = filteredSessions.filter(s => s.courseId === c.courseId && s.classStatus !== 'Cancelled');
+                        const done = list.filter(s => s.classStatus === 'Completed').length;
+                        const pct = list.length ? (done / list.length) * 100 : 0;
+                        return (
+                          <tr key={c.courseId} className="border-b border-slate-100 hover:bg-slate-50">
+                            <td className="p-2 font-semibold text-[#1B365D]">{c.courseName}</td>
+                            <td className="p-2 text-center">{c.dailyTarget}</td>
+                            <td className="p-2 text-center">{c.weeklyTarget}</td>
+                            <td className="p-2 text-center font-semibold">{list.length}</td>
+                            <td className="p-2 text-center text-emerald-700 font-semibold">{done}</td>
+                            <td className="p-2 text-center">
+                              <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                                <div className="bg-emerald-500 h-2" style={{ width: `${pct}%` }} />
+                              </div>
+                              <span className="text-[10px]">{pct.toFixed(1)}%</span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                <h3 className="font-bold text-[#1B365D] text-sm mb-3">Monthly Class Schedule & Workload Bars (মাসভিত্তিক ক্লাস)</h3>
+                <div className="space-y-2.5">
+                  {MONTHS.map(m => {
+                    const list = filteredSessions.filter(s => getMonthLabel(s.scheduledDate) === m && s.classStatus !== 'Cancelled');
+                    const done = list.filter(s => s.classStatus === 'Completed').length;
+                    const maxBar = 560;
+                    return (
+                      <div key={m} className="text-xs">
+                        <div className="flex justify-between font-medium mb-1">
+                          <span>{m}</span>
+                          <span>{list.length} Scheduled ({done} Completed)</span>
+                        </div>
+                        <div className="w-full bg-slate-100 h-3 rounded-full overflow-hidden flex">
+                          <div className="bg-emerald-500 h-3" style={{ width: `${(done / maxBar) * 100}%` }} />
+                          <div className="bg-[#1B365D] h-3" style={{ width: `${((list.length - done) / maxBar) * 100}%` }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Teacher Workload & Room Utilization Charts */}
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+              <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                <h3 className="font-bold text-[#1B365D] text-sm mb-3">Teacher-wise 6M Workload (শিক্ষকভিত্তিক লোড)</h3>
+                <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+                  {db.teachers.map(t => {
+                    const cnt = filteredSessions.filter(s => s.teacherId === t.teacherId && s.classStatus !== 'Cancelled').length;
+                    return (
+                      <div key={t.teacherId} className="flex items-center gap-2 text-xs">
+                        <div className="w-36 truncate font-medium">{t.teacherName}</div>
+                        <div className="flex-1 bg-slate-100 h-2.5 rounded-full overflow-hidden">
+                          <div className="bg-sky-600 h-2.5" style={{ width: `${Math.min(100, (cnt / 320) * 100)}%` }} />
+                        </div>
+                        <div className="w-10 text-right font-semibold">{cnt}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                <h3 className="font-bold text-[#1B365D] text-sm mb-3">Room Utilization (রুম ব্যবহারের হার)</h3>
+                <div className="space-y-2.5">
+                  {db.rooms.map(rm => {
+                    const cnt = filteredSessions.filter(s => s.roomId === rm.roomId && s.classStatus !== 'Cancelled').length;
+                    const maxSlots = db.setup.totalCalendarDays * 4;
+                    const pct = (cnt / maxSlots) * 100;
+                    return (
+                      <div key={rm.roomId} className="text-xs">
+                        <div className="flex justify-between font-medium mb-1">
+                          <span>{rm.roomName} — {rm.purpose}</span>
+                          <span>{cnt} / {maxSlots} ({pct.toFixed(1)}%)</span>
+                        </div>
+                        <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+                          <div className="bg-indigo-600 h-2.5" style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* DAILY ROUTINE TAB */}
+        {tab === 'daily' && (
+          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 className="font-bold text-[#1B365D] text-base">Daily Routine Viewer (দৈনিক ক্লাস রুটিন)</h2>
+                <p className="text-xs text-slate-500">Select any date between 2026-11-01 and 2027-04-30</p>
+              </div>
+              <div className="flex items-center gap-2 no-print">
+                <input
+                  type="date"
+                  min={db.setup.startDate}
+                  max={db.setup.endDate}
+                  value={dailyDate}
+                  onChange={e => setDailyDate(e.target.value)}
+                  className="border rounded-lg px-3 py-1.5 text-sm bg-amber-50 font-semibold"
+                />
+                <button
+                  onClick={() => window.print()}
+                  className="flex items-center gap-1.5 bg-[#1B365D] text-white px-3 py-1.5 rounded-lg text-xs font-semibold"
+                >
+                  <Printer className="w-3.5 h-3.5" /> Print A4
+                </button>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="bg-[#1B365D] text-white">
+                    <th className="p-2 text-center">Period</th>
+                    <th className="p-2 text-center">Time</th>
+                    <th className="p-2 text-left">Course</th>
+                    <th className="p-2 text-left">Subject</th>
+                    <th className="p-2 text-left">Teacher</th>
+                    <th className="p-2 text-center">Room</th>
+                    <th className="p-2 text-left">Book / Chapter</th>
+                    <th className="p-2 text-center">Status</th>
+                    <th className="p-2 text-center no-print">Quick Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {db.classSessions
+                    .filter(s => s.scheduledDate === dailyDate)
+                    .map(s => (
+                      <tr key={s.classId} className="border-b border-slate-100 hover:bg-slate-50">
+                        <td className="p-2 text-center font-bold">{s.periodId}</td>
+                        <td className="p-2 text-center">{s.startTime}–{s.endTime} {db.setup.timeMode}</td>
+                        <td className="p-2 font-semibold text-[#1B365D]">{courseMap.get(s.courseId)?.courseName}</td>
+                        <td className="p-2">{subjectMap.get(s.subjectId)?.subjectName}</td>
+                        <td className="p-2">{teacherMap.get(s.teacherId)?.teacherName}</td>
+                        <td className="p-2 text-center">{roomMap.get(s.roomId)?.roomName}</td>
+                        <td className="p-2 max-w-xs truncate" title={chapterMap.get(s.chapterId)?.chapterName || ''}>
+                          {bookMap.get(s.bookId)?.bookName || s.bookId}
+                        </td>
+                        <td className="p-2 text-center"><Badge text={s.classStatus} /></td>
+                        <td className="p-2 text-center no-print">
+                          <button
+                            onClick={() => handleStatusChange(s.classId, s.classStatus === 'Completed' ? 'Planned' : 'Completed')}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" /> {s.classStatus === 'Completed' ? 'Undo' : 'Complete'}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* WEEKLY ROUTINE TAB */}
+        {tab === 'weekly' && (
+          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <h2 className="font-bold text-[#1B365D] text-base">Weekly Routine (শনিবার – শুক্রবার | ১২৬ স্লট)</h2>
+              <div className="flex flex-wrap gap-2 text-xs">
+                <select value={weeklyDay} onChange={e => setWeeklyDay(e.target.value)} className="border rounded-lg px-2.5 py-1.5 bg-amber-50 font-semibold">
+                  <option value="All">All 7 Days</option>
+                  {WEEKDAYS.map(d => <option key={d} value={d}>{d}</option>)}
+                </select>
+                <select value={weeklyCourse} onChange={e => setWeeklyCourse(e.target.value)} className="border rounded-lg px-2.5 py-1.5 bg-amber-50 font-semibold">
+                  <option value="All">All Courses</option>
+                  {db.courses.filter(c => c.courseType === 'Main').map(c => <option key={c.courseId} value={c.courseId}>{c.courseName}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="bg-[#1B365D] text-white">
+                    <th className="p-2 text-left">Slot</th>
+                    <th className="p-2 text-center">Day</th>
+                    <th className="p-2 text-center">Period</th>
+                    <th className="p-2 text-left">Course</th>
+                    <th className="p-2 text-left">Subject</th>
+                    <th className="p-2 text-left">Teacher</th>
+                    <th className="p-2 text-center">Room</th>
+                    <th className="p-2 text-left">Book Module</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {db.weeklyRoutine
+                    .filter(w => (weeklyDay === 'All' || w.weekday === weeklyDay) && (weeklyCourse === 'All' || w.courseId === weeklyCourse))
+                    .map(w => (
+                      <tr key={w.slotId} className="border-b border-slate-100 hover:bg-slate-50">
+                        <td className="p-2 font-mono text-[11px]">{w.slotId}</td>
+                        <td className="p-2 text-center font-semibold">{w.weekday}</td>
+                        <td className="p-2 text-center">{w.periodId}</td>
+                        <td className="p-2 font-semibold text-[#1B365D]">{courseMap.get(w.courseId)?.courseName}</td>
+                        <td className="p-2">{subjectMap.get(w.subjectId)?.subjectName}</td>
+                        <td className="p-2">{teacherMap.get(w.teacherId)?.teacherName}</td>
+                        <td className="p-2 text-center">{roomMap.get(w.roomId)?.roomName}</td>
+                        <td className="p-2 truncate max-w-xs">{bookMap.get(w.bookId)?.bookName}</td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* CLASS SESSIONS & TRACKER TAB */}
+        {tab === 'sessions' && (
+          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-bold text-[#1B365D] text-base">Central Class Sessions (কেন্দ্রীয় ক্লাস ডেটাবেজ — {searchedSessions.length} Rows)</h2>
+              <div className="flex items-center gap-2">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
+                  <input
+                    value={sessSearch}
+                    onChange={e => { setSessSearch(e.target.value); setSessPage(0); }}
+                    placeholder="Search ID, date, course, teacher..."
+                    className="pl-8 pr-3 py-1.5 border rounded-lg text-xs w-64"
+                  />
+                </div>
+                <button
+                  onClick={() => exportToCSV('class_sessions.csv', searchedSessions)}
+                  className="flex items-center gap-1 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg text-xs font-semibold"
+                >
+                  <Download className="w-3.5 h-3.5" /> CSV
+                </button>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="bg-[#1B365D] text-white">
+                    <th className="p-2">Class ID</th>
+                    <th className="p-2">Date</th>
+                    <th className="p-2">Period</th>
+                    <th className="p-2 text-left">Course</th>
+                    <th className="p-2 text-left">Subject</th>
+                    <th className="p-2 text-left">Teacher (Edit)</th>
+                    <th className="p-2">Room (Edit)</th>
+                    <th className="p-2">Status (Edit)</th>
+                    <th className="p-2">Validation</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {searchedSessions.slice(sessPage * 50, sessPage * 50 + 50).map(s => {
+                    const sev = validation.sessionSeverity[s.classId] || { severity: 'OK', reason: 'OK' };
+                    return (
+                      <tr key={s.classId} className="border-b border-slate-100 hover:bg-slate-50">
+                        <td className="p-1.5 text-center font-mono">{s.classId}</td>
+                        <td className="p-1.5 text-center">
+                          <input
+                            type="date"
+                            value={s.scheduledDate}
+                            onChange={e => handleSessionFieldEdit(s.classId, 'scheduledDate', e.target.value)}
+                            className="border rounded px-1 py-0.5 bg-amber-50/70 text-[11px]"
+                          />
+                        </td>
+                        <td className="p-1.5 text-center">
+                          <select
+                            value={s.periodId}
+                            onChange={e => handleSessionFieldEdit(s.classId, 'periodId', e.target.value)}
+                            className="border rounded px-1 py-0.5 bg-amber-50/70"
+                          >
+                            {db.setup.periods.map(p => <option key={p.periodId} value={p.periodId}>{p.periodId}</option>)}
+                          </select>
+                        </td>
+                        <td className="p-1.5 font-semibold text-[#1B365D]">{courseMap.get(s.courseId)?.courseName}</td>
+                        <td className="p-1.5">{subjectMap.get(s.subjectId)?.subjectName}</td>
+                        <td className="p-1.5">
+                          <select
+                            value={s.teacherId}
+                            onChange={e => handleSessionFieldEdit(s.classId, 'teacherId', e.target.value)}
+                            className="border rounded px-1 py-0.5 bg-amber-50/70 max-w-[150px]"
+                          >
+                            {db.teachers.map(t => <option key={t.teacherId} value={t.teacherId}>{t.teacherName}</option>)}
+                          </select>
+                        </td>
+                        <td className="p-1.5 text-center">
+                          <select
+                            value={s.roomId}
+                            onChange={e => handleSessionFieldEdit(s.classId, 'roomId', e.target.value)}
+                            className="border rounded px-1 py-0.5 bg-amber-50/70"
+                          >
+                            {db.rooms.map(r => <option key={r.roomId} value={r.roomId}>{r.roomName}</option>)}
+                          </select>
+                        </td>
+                        <td className="p-1.5 text-center">
+                          <select
+                            value={s.classStatus}
+                            onChange={e => handleStatusChange(s.classId, e.target.value as ClassSession['classStatus'])}
+                            className="border rounded px-1 py-0.5 bg-amber-50/70 font-semibold"
+                          >
+                            {['Planned', 'Completed', 'Cancelled', 'Rescheduled', 'Pending'].map(st => <option key={st} value={st}>{st}</option>)}
+                          </select>
+                        </td>
+                        <td className="p-1.5 text-center" title={sev.reason}><Badge text={sev.severity} /></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div className="flex items-center justify-between text-xs pt-2">
+              <span>Page {sessPage + 1} of {Math.max(1, Math.ceil(searchedSessions.length / 50))}</span>
+              <div className="flex gap-2">
+                <button disabled={sessPage === 0} onClick={() => setSessPage(p => Math.max(0, p - 1))} className="px-3 py-1 border rounded disabled:opacity-40">Previous</button>
+                <button disabled={(sessPage + 1) * 50 >= searchedSessions.length} onClick={() => setSessPage(p => p + 1)} className="px-3 py-1 border rounded disabled:opacity-40">Next</button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* CLASS DISTRIBUTION PROPOSAL TAB */}
+        {tab === 'distribution' && (
+          <div className="space-y-4">
+            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+              <h2 className="font-bold text-[#1B365D] text-base mb-3">Course Quota Validation (SUM(Approved) = Course Total)</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+                {db.courses.filter(c => c.courseType === 'Main').map(c => {
+                  const sumApp = db.classDistribution.filter(d => d.courseId === c.courseId).reduce((acc, d) => acc + d.approvedClasses, 0);
+                  const diff = sumApp - c.sixMonthTarget;
+                  return (
+                    <div key={c.courseId} className={`p-3 rounded-lg border ${diff === 0 ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-300'}`}>
+                      <div className="font-bold text-sm text-[#1B365D]">{c.courseName}</div>
+                      <div className="text-xs mt-1">Target: <b>{c.sixMonthTarget}</b> | Approved: <b>{sumApp}</b></div>
+                      <div className="mt-1"><Badge text={diff === 0 ? 'OK' : 'MISMATCH'} /> {diff !== 0 && <span className="text-xs font-bold text-rose-700">({diff > 0 ? `+${diff}` : diff})</span>}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
+              <h3 className="font-bold text-[#1B365D] text-sm mb-3">Subject-wise Distribution Proposal (Edit Approved Classes)</h3>
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="bg-[#1B365D] text-white">
+                    <th className="p-2 text-left">Course</th>
+                    <th className="p-2 text-left">Subject</th>
+                    <th className="p-2 text-center">Books</th>
+                    <th className="p-2 text-center">Chapters</th>
+                    <th className="p-2 text-center">Topics</th>
+                    <th className="p-2 text-center">Proposed</th>
+                    <th className="p-2 text-center">Approved (Edit)</th>
+                    <th className="p-2 text-center">Adj.</th>
+                    <th className="p-2 text-center">Verification</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {db.classDistribution.map(d => (
+                    <tr key={d.distId} className="border-b border-slate-100">
+                      <td className="p-2 font-semibold">{d.courseName}</td>
+                      <td className="p-2">{d.subjectName}</td>
+                      <td className="p-2 text-center">{d.totalBooks}</td>
+                      <td className="p-2 text-center">{d.chaptersCount}</td>
+                      <td className="p-2 text-center">{d.topicsCount}</td>
+                      <td className="p-2 text-center">{d.proposedClasses}</td>
+                      <td className="p-2 text-center">
+                        <input
+                          type="number"
+                          min={0}
+                          value={d.approvedClasses}
+                          onChange={e => handleDistributionChange(d.distId, Number(e.target.value || 0))}
+                          className="w-20 text-center border rounded py-0.5 bg-amber-50 font-bold"
+                        />
+                      </td>
+                      <td className="p-2 text-center font-semibold">{d.adjustment}</td>
+                      <td className="p-2 text-center"><Badge text={d.verificationStatus} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* TEACHERS & AVAILABILITY TAB */}
+        {tab === 'teachers' && (
+          <div className="space-y-4">
+            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
+              <h2 className="font-bold text-[#1B365D] text-base mb-1">Teacher Availability Matrix (Click cell to toggle OK / - / Unverified)</h2>
+              <p className="text-xs text-slate-500 mb-3">Teacher image missing locally; cells default to Unverified. Setting any day to "-" immediately triggers live conflict checks.</p>
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="bg-[#1B365D] text-white">
+                    <th className="p-2 text-center">ID</th>
+                    <th className="p-2 text-left">Teacher Name</th>
+                    {WEEKDAYS.map(d => <th key={d} className="p-2 text-center">{d.slice(0, 3)}</th>)}
+                    <th className="p-2 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {db.availability.map(av => (
+                    <tr key={av.availId} className="border-b border-slate-100">
+                      <td className="p-2 text-center font-mono">{av.teacherId}</td>
+                      <td className="p-2 font-semibold">{av.teacherName}</td>
+                      {WEEKDAYS.map(d => (
+                        <td key={d} className="p-1.5 text-center">
+                          <button onClick={() => handleToggleAvail(av.teacherId, d)} className="hover:opacity-80">
+                            <Badge text={av[d]} />
+                          </button>
+                        </td>
+                      ))}
+                      <td className="p-2 text-center"><Badge text={av.verificationStatus} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
+              <h3 className="font-bold text-[#1B365D] text-sm mb-3">16 Unique Teachers (No Duplicates for Multi-Subject Faculty)</h3>
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="bg-slate-700 text-white">
+                    <th className="p-2">ID</th>
+                    <th className="p-2 text-left">Teacher</th>
+                    <th className="p-2 text-left">Group</th>
+                    <th className="p-2 text-left">Subjects</th>
+                    <th className="p-2 text-center">Daily/Weekly Limit</th>
+                    <th className="p-2 text-center">Verification</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {db.teachers.map(t => (
+                    <tr key={t.teacherId} className="border-b border-slate-100">
+                      <td className="p-2 text-center font-mono">{t.teacherId}</td>
+                      <td className="p-2 font-semibold">{t.teacherName}</td>
+                      <td className="p-2">{t.subjectGroup}</td>
+                      <td className="p-2">{t.teachingSubjects}</td>
+                      <td className="p-2 text-center">{t.dailyLimit} / {t.weeklyLimit}</td>
+                      <td className="p-2 text-center"><Badge text={t.verificationStatus} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* BOOKS & TOC TAB */}
+        {tab === 'toc' && (
+          <div className="space-y-4">
+            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
+              <h2 className="font-bold text-[#1B365D] text-base mb-3">Extracted Source Word (.docx) Files Summary</h2>
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="bg-[#1B365D] text-white">
+                    <th className="p-2">File ID</th>
+                    <th className="p-2 text-left">File Name</th>
+                    <th className="p-2 text-left">Course</th>
+                    <th className="p-2 text-center">Pages</th>
+                    <th className="p-2 text-center">Chapters</th>
+                    <th className="p-2 text-center">Topics</th>
+                    <th className="p-2 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {db.sourceFiles.map(sf => (
+                    <tr key={sf.fileId} className="border-b border-slate-100">
+                      <td className="p-2 text-center font-mono">{sf.fileId}</td>
+                      <td className="p-2 font-semibold">{sf.fileName}</td>
+                      <td className="p-2">{sf.courseName}</td>
+                      <td className="p-2 text-center">{sf.totalPages}</td>
+                      <td className="p-2 text-center">{sf.totalChapters}</td>
+                      <td className="p-2 text-center">{sf.totalTopics}</td>
+                      <td className="p-2 text-center"><Badge text={sf.extractionStatus.includes('Pending') ? 'Pending' : 'Verified'} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h3 className="font-bold text-[#1B365D] text-sm">Complete Extracted Table of Contents ({filteredToc.length} Topics)</h3>
+                <div className="flex flex-wrap gap-2 text-xs">
+                  <select value={tocFile} onChange={e => setTocFile(e.target.value)} className="border rounded-lg px-2.5 py-1.5 bg-amber-50">
+                    <option value="All">All Source Files</option>
+                    {db.sourceFiles.filter(f => f.totalTopics > 0).map(f => <option key={f.fileId} value={f.fileId}>{f.fileId}: {f.fileName}</option>)}
+                  </select>
+                  <input
+                    value={tocSearch}
+                    onChange={e => setTocSearch(e.target.value)}
+                    placeholder="Search chapter or topic..."
+                    className="border rounded-lg px-3 py-1.5 w-56"
+                  />
+                  <button
+                    onClick={() => exportToCSV('extracted_toc.csv', filteredToc)}
+                    className="flex items-center gap-1 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg font-semibold"
+                  >
+                    <Download className="w-3.5 h-3.5" /> CSV
+                  </button>
+                </div>
+              </div>
+              <div className="overflow-x-auto max-h-[500px] overflow-y-auto">
+                <table className="w-full text-xs">
+                  <thead className="sticky top-0 bg-[#1B365D] text-white">
+                    <tr>
+                      <th className="p-2">Topic ID</th>
+                      <th className="p-2 text-left">Course / Subject</th>
+                      <th className="p-2">Chapter No.</th>
+                      <th className="p-2 text-left">Topic Name</th>
+                      <th className="p-2 text-center">Pages</th>
+                      <th className="p-2 text-center">Verification</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredToc.slice(0, 200).map(t => (
+                      <tr key={t.topicId} className="border-b border-slate-100 hover:bg-slate-50">
+                        <td className="p-1.5 text-center font-mono">{t.topicId}</td>
+                        <td className="p-1.5">{t.courseName} — {t.subjectName}</td>
+                        <td className="p-1.5 text-center">{t.chapterNo}</td>
+                        <td className="p-1.5">{t.topicName}</td>
+                        <td className="p-1.5 text-center">{t.pageNumber}</td>
+                        <td className="p-1.5 text-center"><Badge text={t.verification} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ROOMS & SHORT COURSES TAB */}
+        {tab === 'short' && (
+          <div className="space-y-4">
+            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
+              <h2 className="font-bold text-[#1B365D] text-base mb-3">Configurable Room Database</h2>
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="bg-[#1B365D] text-white">
+                    <th className="p-2">Room ID</th>
+                    <th className="p-2 text-left">Room Name</th>
+                    <th className="p-2 text-left">Purpose</th>
+                    <th className="p-2 text-center">Capacity</th>
+                    <th className="p-2 text-center">Type</th>
+                    <th className="p-2 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {db.rooms.map(r => (
+                    <tr key={r.roomId} className="border-b border-slate-100">
+                      <td className="p-2 text-center font-mono">{r.roomId}</td>
+                      <td className="p-2 font-semibold">{r.roomName}</td>
+                      <td className="p-2">{r.purpose}</td>
+                      <td className="p-2 text-center">{r.capacity}</td>
+                      <td className="p-2 text-center">{r.roomType}</td>
+                      <td className="p-2 text-center"><Badge text={r.status} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
+              <h3 className="font-bold text-[#1B365D] text-sm mb-2">Short Course Slots (Excluded from 3,258 Main Target, Shares Conflict Engine)</h3>
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="bg-slate-700 text-white">
+                    <th className="p-2">ID</th>
+                    <th className="p-2 text-left">Title</th>
+                    <th className="p-2 text-left">Subject</th>
+                    <th className="p-2 text-center">Date</th>
+                    <th className="p-2 text-center">Period</th>
+                    <th className="p-2 text-left">Teacher</th>
+                    <th className="p-2 text-center">Room</th>
+                    <th className="p-2 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {db.shortCourseSessions.map(sc => (
+                    <tr key={sc.classId} className="border-b border-slate-100">
+                      <td className="p-2 text-center font-mono">{sc.classId}</td>
+                      <td className="p-2 font-semibold">{sc.shortCourseTitle}</td>
+                      <td className="p-2">{sc.subjectName}</td>
+                      <td className="p-2 text-center">{sc.scheduledDate}</td>
+                      <td className="p-2 text-center">{sc.periodId}</td>
+                      <td className="p-2">{teacherMap.get(sc.teacherId)?.teacherName}</td>
+                      <td className="p-2 text-center">{roomMap.get(sc.roomId)?.roomName}</td>
+                      <td className="p-2 text-center"><Badge text={sc.classStatus} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* CONFLICTS & AUDIT LOG TAB */}
+        {tab === 'conflicts' && (
+          <div className="space-y-4">
+            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
+              <div className="flex justify-between items-center mb-3">
+                <h2 className="font-bold text-[#1B365D] text-base">Live Conflict Report ({validation.conflicts.length} Findings)</h2>
+                <button
+                  onClick={() => exportToCSV('conflict_report.csv', validation.conflicts as unknown as Record<string, unknown>[])}
+                  className="flex items-center gap-1 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg text-xs font-semibold"
+                >
+                  <Download className="w-3.5 h-3.5" /> Export Conflicts CSV
+                </button>
+              </div>
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="bg-[#1B365D] text-white">
+                    <th className="p-2">ID</th>
+                    <th className="p-2">Severity</th>
+                    <th className="p-2 text-left">Type</th>
+                    <th className="p-2">Class / Target</th>
+                    <th className="p-2 text-left">Description</th>
+                    <th className="p-2 text-left">Suggested Resolution</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {validation.conflicts.slice(0, 100).map(c => (
+                    <tr key={c.conflictId} className="border-b border-slate-100">
+                      <td className="p-2 text-center font-mono">{c.conflictId}</td>
+                      <td className="p-2 text-center"><Badge text={c.severity} /></td>
+                      <td className="p-2 font-semibold">{c.type}</td>
+                      <td className="p-2 text-center">{c.classId}</td>
+                      <td className="p-2">{c.description}</td>
+                      <td className="p-2 text-slate-600">{c.suggestion}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
+              <h3 className="font-bold text-[#1B365D] text-sm mb-3">Modification Audit Log ({db.auditLog.length} Entries)</h3>
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="bg-slate-700 text-white">
+                    <th className="p-2">Change ID</th>
+                    <th className="p-2">Class ID</th>
+                    <th className="p-2">Field</th>
+                    <th className="p-2">Old</th>
+                    <th className="p-2">New</th>
+                    <th className="p-2">Date</th>
+                    <th className="p-2 text-left">Reason</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {db.auditLog.slice(0, 50).map(a => (
+                    <tr key={a.changeId} className="border-b border-slate-100">
+                      <td className="p-2 text-center font-mono">{a.changeId}</td>
+                      <td className="p-2 text-center">{a.classId}</td>
+                      <td className="p-2 text-center">{a.changedField}</td>
+                      <td className="p-2 text-center">{a.oldValue}</td>
+                      <td className="p-2 text-center font-semibold">{a.newValue}</td>
+                      <td className="p-2 text-center">{a.modificationDate}</td>
+                      <td className="p-2">{a.reason}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* USER GUIDE TAB */}
+        {tab === 'guide' && (
+          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <h2 className="font-bold text-[#1B365D] text-lg">ব্যবহারকারী নির্দেশিকা (Complete User Guide — Bangla)</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs leading-relaxed">
+              {[
+                ['Section A: সিস্টেম পরিচিতি', '৫টি মেইন কোর্স (BCS, Bank Job, Primary, NTRCA, ১১–২০তম গ্রেড), ২টি শর্ট কোর্স, ১৬ জন শিক্ষক, ৭টি রুম, ৪৪টি বই, ৬৩৯টি অধ্যায় ও ৮৯৩টি টপিকসহ ১৮১ দিনের (৩,২৫৮টি ক্লাস) সম্পূর্ণ রুটিন ও ট্র্যাকিং।'],
+                ['Section B: প্রাথমিক সেটআপ', 'Excel-এর 03. Setup শিটে তারিখ, ৪টি পিরিয়ড (03:00–11:00 PM/AM), এবং কোর্সভিত্তিক সময়সীমা কনফিগারযোগ্য।'],
+                ['Section C: বই ও সূচিপত্র', '৫টি Word ফাইল থেকে সম্পূর্ণ সূচিপত্র কোনো ডুপ্লিকেট বা অধ্যায় বাদ না দিয়ে Books & TOC মডিউলে সংরক্ষিত।'],
+                ['Section D: ক্লাস বণ্টন', 'Class Distribution-এ Approved Classes পরিবর্তন করলে SUM(Approved) = 724 / 362 যাচাই করে।'],
+                ['Section E & F: রুটিন ও ম্যানুয়াল এডিটিং', 'কনস্ট্রেইন্ট ইঞ্জিন ডাবল-বুকিং ও সময়সীমা রক্ষা করে। যেকোনো ক্লাস এডিট করলে সাথে সাথে কনফ্লিক্ট ও Audit Log আপডেট হয়।'],
+                ['Section G–L: দৈনিক অপারেশন ও সিঙ্ক', 'এই ওয়েব অ্যাপ এবং Complete_Academic_Management_System.xlsx একই data/academic_db.json স্কিমা ব্যবহার করে।']
+              ].map(([t, body]) => (
+                <div key={t} className="p-3.5 rounded-lg border border-slate-200 bg-slate-50">
+                  <div className="font-bold text-[#1B365D] mb-1">{t}</div>
+                  <p className="text-slate-700">{body}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

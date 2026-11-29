@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+:root {
+  --navy: #1B365D;
+  --navy-dark: #0F2342;
+}
+
+body {
+  background: #F4F6F9;
+  color: #1E293B;
+  font-family: "Noto Sans Bengali", "Nirmala UI", system-ui, -apple-system, sans-serif;
+}
+
+@media print {
+  aside, header, .no-print { display: none !important; }
+  main { margin: 0 !important; padding: 0 !important; }
+}
