@@ -5,7 +5,7 @@ import {
   LayoutDashboard, Calendar, CalendarDays, ClipboardCheck, Layers,
   Users, BookOpen, Building2, AlertTriangle, HelpCircle,
   Download, Printer, RotateCcw, CheckCircle2, Search, ShieldAlert,
-  Cloud, LogIn, LogOut, Lock, FileSpreadsheet, Upload, Sliders, Menu, X
+  Cloud, LogIn, LogOut, Lock, FileSpreadsheet, Upload, Sliders, Menu, X, Edit3
 } from 'lucide-react';
 import {
   createUserWithEmailAndPassword,
@@ -16,7 +16,7 @@ import {
   type User
 } from 'firebase/auth';
 import { AcademicDB, AvailCode, ClassSession, Course, Holiday, SetupConfig, Weekday } from '@/lib/types';
-import { exportToCSV, exportToJSON, getMonthLabel, validateDatabase } from '@/lib/engine';
+import { exportToCSV, exportToJSON, validateDatabase } from '@/lib/engine';
 import { exportAcademicWorkbookXlsx, exportSingleSheetXlsx, type ExcelImportPreview } from '@/lib/excelSync';
 import { auth, googleProvider } from '@/lib/firebase';
 import {
@@ -36,6 +36,9 @@ import {
 } from '@/lib/firestoreSync';
 import ExcelImportModal from '@/components/ExcelImportModal';
 import SetupCoursesTab from '@/components/SetupCoursesTab';
+import DashboardTab from '@/components/DashboardTab';
+import DailyRoutineTab from '@/components/DailyRoutineTab';
+import SessionActionModal from '@/components/SessionActionModal';
 
 type TabKey =
   | 'dashboard'
@@ -51,7 +54,6 @@ type TabKey =
   | 'guide';
 
 const WEEKDAYS: Weekday[] = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-const MONTHS = ['Nov 2026', 'Dec 2026', 'Jan 2027', 'Feb 2027', 'Mar 2027', 'Apr 2027'];
 
 function Badge({ text }: { text: string }) {
   const cls =
@@ -77,6 +79,8 @@ export default function AcademicApp({
   const [tab, setTab] = useState<TabKey>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
+  const [editingSession, setEditingSession] = useState<ClassSession | null>(null);
+  const [weeklyViewMode, setWeeklyViewMode] = useState<'grid' | 'list'>('grid');
   const [exportingExcel, setExportingExcel] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
 
@@ -203,7 +207,6 @@ export default function AcademicApp({
   const teacherMap = useMemo(() => new Map(db.teachers.map(t => [t.teacherId, t])), [db.teachers]);
   const roomMap = useMemo(() => new Map(db.rooms.map(r => [r.roomId, r])), [db.rooms]);
   const bookMap = useMemo(() => new Map(db.books.map(b => [b.bookId, b])), [db.books]);
-  const chapterMap = useMemo(() => new Map(db.chapters.map(c => [c.chapterId, c])), [db.chapters]);
 
   // Real-time 20-rule conflict validation
   const validation = useMemo(() => validateDatabase(db), [db]);
@@ -214,23 +217,19 @@ export default function AcademicApp({
       if (fCourse !== 'All' && courseMap.get(s.courseId)?.courseName !== fCourse) return false;
       if (fSubject !== 'All' && subjectMap.get(s.subjectId)?.subjectName !== fSubject) return false;
       if (fTeacher !== 'All' && teacherMap.get(s.teacherId)?.teacherName !== fTeacher) return false;
-      if (fMonth !== 'All' && getMonthLabel(s.scheduledDate) !== fMonth) return false;
+      if (fMonth !== 'All') {
+        const dt = s.scheduledDate.slice(0, 7);
+        const mMap: Record<string, string> = {
+          '2026-11': 'Nov 2026', '2026-12': 'Dec 2026', '2027-01': 'Jan 2027',
+          '2027-02': 'Feb 2027', '2027-03': 'Mar 2027', '2027-04': 'Apr 2027'
+        };
+        if ((mMap[dt] || dt) !== fMonth) return false;
+      }
       if (fRoom !== 'All' && roomMap.get(s.roomId)?.roomName !== fRoom) return false;
       if (fStatus !== 'All' && s.classStatus !== fStatus) return false;
       return true;
     });
   }, [db.classSessions, fCourse, fSubject, fTeacher, fMonth, fRoom, fStatus, courseMap, subjectMap, teacherMap, roomMap]);
-
-  // Aggregate KPI metrics
-  const metrics = useMemo(() => {
-    const active = db.classSessions;
-    const planned = active.filter(s => s.classStatus === 'Planned').length;
-    const completed = active.filter(s => s.classStatus === 'Completed').length;
-    const cancelled = active.filter(s => s.classStatus === 'Cancelled').length;
-    const rescheduled = active.filter(s => s.classStatus === 'Rescheduled').length;
-    const remaining = active.filter(s => ['Planned', 'Pending', 'Rescheduled'].includes(s.classStatus)).length;
-    return { planned, completed, cancelled, rescheduled, remaining, total: active.length };
-  }, [db.classSessions]);
 
   // Actions (Authenticated -> Firebase Firestore Real-Time Sync)
   const requireSignedIn = (): User | null => {
@@ -435,6 +434,139 @@ export default function AcademicApp({
     saveSetupToCloud(nextSetup, activeUser)
       .then(() => showToast('Period timing / AM-PM setup saved to Cloud Firestore'))
       .catch(err => setCloudMsg(`Save failed: ${err.message}`));
+  };
+
+  const handleBulkCourseComplete = (courseId: string, date: string) => {
+    const activeUser = requireSignedIn();
+    if (!activeUser) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const touched: ClassSession[] = [];
+    updateDb(prev => {
+      const nextSessions = prev.classSessions.map(s => {
+        if (s.courseId === courseId && s.scheduledDate === date && s.classStatus !== 'Completed' && s.classStatus !== 'Cancelled') {
+          const updated: ClassSession = {
+            ...s,
+            classStatus: 'Completed',
+            completionDate: today,
+            actualDuration: s.duration || 120,
+            lastModifiedDate: today
+          };
+          touched.push(updated);
+          return updated;
+        }
+        return s;
+      });
+      if (!touched.length) return prev;
+      return {
+        ...prev,
+        classSessions: nextSessions,
+        auditLog: [
+          {
+            changeId: `AUD-BLK-${Date.now()}`,
+            classId: `${courseId}@${date}`,
+            oldValue: 'Planned',
+            newValue: `Completed (${touched.length} classes)`,
+            changedField: 'Course-Day Bulk Complete',
+            modifiedBy: activeUser.email || 'Web Admin',
+            modificationDate: today,
+            reason: `Marked all ${touched.length} periods complete for ${courseId}`
+          },
+          ...prev.auditLog
+        ]
+      };
+    });
+    if (touched.length) {
+      applyBatchSessionEditsToCloud(touched, activeUser)
+        .then(() => showToast(`Marked all ${touched.length} classes of this course complete!`))
+        .catch(err => setCloudMsg(`Save failed: ${err.message}`));
+    }
+  };
+
+  const handleSaveSessionModal = (patch: {
+    classId: string;
+    scheduledDate: string;
+    periodId: string;
+    teacherId: string;
+    roomId: string;
+    classStatus: ClassSession['classStatus'];
+    actualDuration: number;
+    remarks: string;
+    reason: string;
+    applyToCourseDay: boolean;
+  }) => {
+    const activeUser = requireSignedIn();
+    if (!activeUser) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const touched: ClassSession[] = [];
+
+    updateDb(prev => {
+      const target = prev.classSessions.find(s => s.classId === patch.classId);
+      if (!target) return prev;
+      const pObj = prev.setup.periods.find(p => p.periodId === patch.periodId);
+
+      const nextSessions = prev.classSessions.map(s => {
+        if (s.classId === patch.classId) {
+          const updated: ClassSession = {
+            ...s,
+            scheduledDate: patch.scheduledDate,
+            periodId: patch.periodId,
+            startTime: pObj?.startDisplay || s.startTime,
+            endTime: pObj?.endDisplay || s.endTime,
+            teacherId: patch.teacherId,
+            roomId: patch.roomId,
+            classStatus: patch.classStatus,
+            completionDate: patch.classStatus === 'Completed' ? today : s.completionDate,
+            actualDuration: patch.actualDuration,
+            remarks: patch.remarks,
+            lastModifiedDate: today
+          };
+          touched.push(updated);
+          return updated;
+        }
+        if (
+          patch.applyToCourseDay &&
+          s.courseId === target.courseId &&
+          s.scheduledDate === target.scheduledDate &&
+          s.classStatus !== 'Cancelled'
+        ) {
+          const updated: ClassSession = {
+            ...s,
+            teacherId: patch.teacherId,
+            classStatus: patch.classStatus,
+            completionDate: patch.classStatus === 'Completed' ? today : s.completionDate,
+            remarks: patch.remarks || s.remarks,
+            lastModifiedDate: today
+          };
+          touched.push(updated);
+          return updated;
+        }
+        return s;
+      });
+
+      return {
+        ...prev,
+        classSessions: nextSessions,
+        auditLog: [
+          {
+            changeId: `AUD-MOD-${Date.now()}`,
+            classId: patch.classId,
+            oldValue: `${target.scheduledDate} ${target.periodId} ${target.teacherId} ${target.classStatus}`,
+            newValue: `${patch.scheduledDate} ${patch.periodId} ${patch.teacherId} ${patch.classStatus}`,
+            changedField: patch.applyToCourseDay ? 'Course-Day Edit' : 'Session Edit',
+            modifiedBy: activeUser.email || 'Web Admin',
+            modificationDate: today,
+            reason: patch.reason || 'Updated via Reschedule Modal'
+          },
+          ...prev.auditLog
+        ]
+      };
+    });
+
+    if (touched.length) {
+      applyBatchSessionEditsToCloud(touched, activeUser)
+        .then(() => showToast(`Saved ${touched.length} session(s) to Cloud Firestore`))
+        .catch(err => setCloudMsg(`Save failed: ${err.message}`));
+    }
   };
 
   const handleFullExcelExport = async () => {
@@ -791,295 +923,159 @@ export default function AcademicApp({
 
         {/* DASHBOARD TAB */}
         {tab === 'dashboard' && (
-          <div className="space-y-5">
-            {/* Filters */}
-            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <h2 className="font-bold text-[#1B365D] text-sm">Interactive Filters (সব রিপোর্ট ও চার্ট ফিল্টার করুন)</h2>
-                <span className="text-xs font-semibold text-sky-700 bg-sky-50 px-2.5 py-1 rounded-full">
-                  Matched Sessions: {filteredSessions.length.toLocaleString()} / {db.classSessions.length.toLocaleString()}
-                </span>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
-                <select value={fCourse} onChange={e => setFCourse(e.target.value)} className="border rounded-lg px-2.5 py-1.5 bg-amber-50/50">
-                  <option value="All">Course: All</option>
-                  {db.courses.map(c => <option key={c.courseId} value={c.courseName}>{c.courseName}</option>)}
-                </select>
-                <select value={fSubject} onChange={e => setFSubject(e.target.value)} className="border rounded-lg px-2.5 py-1.5 bg-amber-50/50">
-                  <option value="All">Subject: All</option>
-                  {[...new Set(db.subjects.map(s => s.subjectName))].map(sn => <option key={sn} value={sn}>{sn}</option>)}
-                </select>
-                <select value={fTeacher} onChange={e => setFTeacher(e.target.value)} className="border rounded-lg px-2.5 py-1.5 bg-amber-50/50">
-                  <option value="All">Teacher: All</option>
-                  {db.teachers.map(t => <option key={t.teacherId} value={t.teacherName}>{t.teacherName}</option>)}
-                </select>
-                <select value={fMonth} onChange={e => setFMonth(e.target.value)} className="border rounded-lg px-2.5 py-1.5 bg-amber-50/50">
-                  <option value="All">Month: All</option>
-                  {MONTHS.map(m => <option key={m} value={m}>{m}</option>)}
-                </select>
-                <select value={fRoom} onChange={e => setFRoom(e.target.value)} className="border rounded-lg px-2.5 py-1.5 bg-amber-50/50">
-                  <option value="All">Room: All</option>
-                  {db.rooms.map(r => <option key={r.roomId} value={r.roomName}>{r.roomName}</option>)}
-                </select>
-                <select value={fStatus} onChange={e => setFStatus(e.target.value)} className="border rounded-lg px-2.5 py-1.5 bg-amber-50/50">
-                  <option value="All">Status: All</option>
-                  {['Planned', 'Completed', 'Cancelled', 'Rescheduled', 'Pending'].map(st => <option key={st} value={st}>{st}</option>)}
-                </select>
-              </div>
-            </div>
-
-            {/* 10 Summary Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-              {[
-                { label: 'Total Courses', val: db.courses.length, sub: '5 Main + 2 Short', color: 'border-t-[#1B365D]' },
-                { label: 'Total Teachers', val: db.teachers.length, sub: 'Unique IDs (No Duplicates)', color: 'border-t-[#1B365D]' },
-                { label: 'Total Subjects', val: db.subjects.length, sub: 'Course-Subject Slots', color: 'border-t-[#1B365D]' },
-                { label: 'Total Books', val: db.books.length, sub: 'From 5 Word Files + Pending', color: 'border-t-sky-600' },
-                { label: 'Chapters / Topics', val: `${db.chapters.length} / ${db.topics.length}`, sub: 'Extracted TOC Hierarchy', color: 'border-t-sky-600' },
-                { label: 'Planned Classes', val: metrics.planned.toLocaleString(), sub: 'Main 6-Month Schedule', color: 'border-t-blue-600' },
-                { label: 'Completed Classes', val: metrics.completed.toLocaleString(), sub: `${((metrics.completed / metrics.total) * 100).toFixed(1)}% Done`, color: 'border-t-emerald-600' },
-                { label: 'Remaining Classes', val: metrics.remaining.toLocaleString(), sub: 'Outstanding Active', color: 'border-t-cyan-600' },
-                { label: 'Cancelled Classes', val: metrics.cancelled.toLocaleString(), sub: 'Excluded from Done', color: 'border-t-rose-600' },
-                { label: 'Critical Conflicts', val: validation.criticalCount, sub: `${validation.warningCount} Unverified Warn`, color: validation.criticalCount === 0 ? 'border-t-emerald-600' : 'border-t-rose-600' }
-              ].map((card, i) => (
-                <div key={i} className={`bg-white rounded-xl border border-slate-200 border-t-4 ${card.color} p-3.5 shadow-sm`}>
-                  <div className="text-xs font-medium text-slate-500">{card.label}</div>
-                  <div className="text-xl font-bold text-[#1B365D] mt-1">{card.val}</div>
-                  <div className="text-[11px] text-slate-400 mt-0.5">{card.sub}</div>
-                </div>
-              ))}
-            </div>
-
-            {/* Course Overview & Monthly Breakdown */}
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-              <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-                <h3 className="font-bold text-[#1B365D] text-sm mb-3">Course-wise 6-Month Overview (কোর্সভিত্তিক সারসংক্ষেপ)</h3>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs">
-                    <thead>
-                      <tr className="bg-[#1B365D] text-white">
-                        <th className="p-2 text-left rounded-tl-lg">Course</th>
-                        <th className="p-2 text-center">Daily</th>
-                        <th className="p-2 text-center">Weekly</th>
-                        <th className="p-2 text-center">6M Total</th>
-                        <th className="p-2 text-center">Completed</th>
-                        <th className="p-2 text-center rounded-tr-lg">% Done</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {db.courses.filter(c => c.courseType === 'Main').map(c => {
-                        const list = filteredSessions.filter(s => s.courseId === c.courseId && s.classStatus !== 'Cancelled');
-                        const done = list.filter(s => s.classStatus === 'Completed').length;
-                        const pct = list.length ? (done / list.length) * 100 : 0;
-                        return (
-                          <tr key={c.courseId} className="border-b border-slate-100 hover:bg-slate-50">
-                            <td className="p-2 font-semibold text-[#1B365D]">{c.courseName}</td>
-                            <td className="p-2 text-center">{c.dailyTarget}</td>
-                            <td className="p-2 text-center">{c.weeklyTarget}</td>
-                            <td className="p-2 text-center font-semibold">{list.length}</td>
-                            <td className="p-2 text-center text-emerald-700 font-semibold">{done}</td>
-                            <td className="p-2 text-center">
-                              <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-                                <div className="bg-emerald-500 h-2" style={{ width: `${pct}%` }} />
-                              </div>
-                              <span className="text-[10px]">{pct.toFixed(1)}%</span>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-                <h3 className="font-bold text-[#1B365D] text-sm mb-3">Monthly Class Schedule & Workload Bars (মাসভিত্তিক ক্লাস)</h3>
-                <div className="space-y-2.5">
-                  {MONTHS.map(m => {
-                    const list = filteredSessions.filter(s => getMonthLabel(s.scheduledDate) === m && s.classStatus !== 'Cancelled');
-                    const done = list.filter(s => s.classStatus === 'Completed').length;
-                    const maxBar = 560;
-                    return (
-                      <div key={m} className="text-xs">
-                        <div className="flex justify-between font-medium mb-1">
-                          <span>{m}</span>
-                          <span>{list.length} Scheduled ({done} Completed)</span>
-                        </div>
-                        <div className="w-full bg-slate-100 h-3 rounded-full overflow-hidden flex">
-                          <div className="bg-emerald-500 h-3" style={{ width: `${(done / maxBar) * 100}%` }} />
-                          <div className="bg-[#1B365D] h-3" style={{ width: `${((list.length - done) / maxBar) * 100}%` }} />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            {/* Teacher Workload & Room Utilization Charts */}
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-              <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-                <h3 className="font-bold text-[#1B365D] text-sm mb-3">Teacher-wise 6M Workload (শিক্ষকভিত্তিক লোড)</h3>
-                <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
-                  {db.teachers.map(t => {
-                    const cnt = filteredSessions.filter(s => s.teacherId === t.teacherId && s.classStatus !== 'Cancelled').length;
-                    return (
-                      <div key={t.teacherId} className="flex items-center gap-2 text-xs">
-                        <div className="w-36 truncate font-medium">{t.teacherName}</div>
-                        <div className="flex-1 bg-slate-100 h-2.5 rounded-full overflow-hidden">
-                          <div className="bg-sky-600 h-2.5" style={{ width: `${Math.min(100, (cnt / 320) * 100)}%` }} />
-                        </div>
-                        <div className="w-10 text-right font-semibold">{cnt}</div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-                <h3 className="font-bold text-[#1B365D] text-sm mb-3">Room Utilization (রুম ব্যবহারের হার)</h3>
-                <div className="space-y-2.5">
-                  {db.rooms.map(rm => {
-                    const cnt = filteredSessions.filter(s => s.roomId === rm.roomId && s.classStatus !== 'Cancelled').length;
-                    const maxSlots = db.setup.totalCalendarDays * 4;
-                    const pct = (cnt / maxSlots) * 100;
-                    return (
-                      <div key={rm.roomId} className="text-xs">
-                        <div className="flex justify-between font-medium mb-1">
-                          <span>{rm.roomName} — {rm.purpose}</span>
-                          <span>{cnt} / {maxSlots} ({pct.toFixed(1)}%)</span>
-                        </div>
-                        <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
-                          <div className="bg-indigo-600 h-2.5" style={{ width: `${pct}%` }} />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </div>
+          <DashboardTab
+            db={db}
+            filteredSessions={filteredSessions}
+            validation={validation}
+            dailyDate={dailyDate}
+            fCourse={fCourse}
+            setFCourse={setFCourse}
+            fSubject={fSubject}
+            setFSubject={setFSubject}
+            fTeacher={fTeacher}
+            setFTeacher={setFTeacher}
+            fMonth={fMonth}
+            setFMonth={setFMonth}
+            fRoom={fRoom}
+            setFRoom={setFRoom}
+            fStatus={fStatus}
+            setFStatus={setFStatus}
+            onNavigate={t => setTab(t)}
+          />
         )}
 
-        {/* DAILY ROUTINE TAB */}
+        {/* DAILY ROUTINE & A4 PRINT TAB */}
         {tab === 'daily' && (
-          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-              <div>
-                <h2 className="font-bold text-[#1B365D] text-base">Daily Routine Viewer (দৈনিক ক্লাস রুটিন)</h2>
-                <p className="text-xs text-slate-500">Select any date between 2026-11-01 and 2027-04-30</p>
-              </div>
-              <div className="flex items-center gap-2 no-print">
-                <input
-                  type="date"
-                  min={db.setup.startDate}
-                  max={db.setup.endDate}
-                  value={dailyDate}
-                  onChange={e => setDailyDate(e.target.value)}
-                  className="border rounded-lg px-3 py-1.5 text-sm bg-amber-50 font-semibold"
-                />
-                <button
-                  onClick={() => window.print()}
-                  className="flex items-center gap-1.5 bg-[#1B365D] text-white px-3 py-1.5 rounded-lg text-xs font-semibold"
-                >
-                  <Printer className="w-3.5 h-3.5" /> Print A4
-                </button>
-              </div>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="bg-[#1B365D] text-white">
-                    <th className="p-2 text-center">Period</th>
-                    <th className="p-2 text-center">Time</th>
-                    <th className="p-2 text-left">Course</th>
-                    <th className="p-2 text-left">Subject</th>
-                    <th className="p-2 text-left">Teacher</th>
-                    <th className="p-2 text-center">Room</th>
-                    <th className="p-2 text-left">Book / Chapter</th>
-                    <th className="p-2 text-center">Status</th>
-                    <th className="p-2 text-center no-print">Quick Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {db.classSessions
-                    .filter(s => s.scheduledDate === dailyDate)
-                    .map(s => (
-                      <tr key={s.classId} className="border-b border-slate-100 hover:bg-slate-50">
-                        <td className="p-2 text-center font-bold">{s.periodId}</td>
-                        <td className="p-2 text-center">{s.startTime}–{s.endTime} {db.setup.timeMode}</td>
-                        <td className="p-2 font-semibold text-[#1B365D]">{courseMap.get(s.courseId)?.courseName}</td>
-                        <td className="p-2">{subjectMap.get(s.subjectId)?.subjectName}</td>
-                        <td className="p-2">{teacherMap.get(s.teacherId)?.teacherName}</td>
-                        <td className="p-2 text-center">{roomMap.get(s.roomId)?.roomName}</td>
-                        <td className="p-2 max-w-xs truncate" title={chapterMap.get(s.chapterId)?.chapterName || ''}>
-                          {bookMap.get(s.bookId)?.bookName || s.bookId}
-                        </td>
-                        <td className="p-2 text-center"><Badge text={s.classStatus} /></td>
-                        <td className="p-2 text-center no-print">
-                          <button
-                            onClick={() => handleStatusChange(s.classId, s.classStatus === 'Completed' ? 'Planned' : 'Completed')}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold"
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5" /> {s.classStatus === 'Completed' ? 'Undo' : 'Complete'}
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <DailyRoutineTab
+            db={db}
+            dailyDate={dailyDate}
+            setDailyDate={setDailyDate}
+            onToggleStatus={handleStatusChange}
+            onBulkCourseComplete={handleBulkCourseComplete}
+            onOpenEditModal={s => setEditingSession(s)}
+          />
         )}
 
-        {/* WEEKLY ROUTINE TAB */}
+        {/* WEEKLY ROUTINE TAB (7x4 Grid + List View + Print) */}
         {tab === 'weekly' && (
-          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-              <h2 className="font-bold text-[#1B365D] text-base">Weekly Routine (শনিবার – শুক্রবার | ১২৬ স্লট)</h2>
-              <div className="flex flex-wrap gap-2 text-xs">
-                <select value={weeklyDay} onChange={e => setWeeklyDay(e.target.value)} className="border rounded-lg px-2.5 py-1.5 bg-amber-50 font-semibold">
-                  <option value="All">All 7 Days</option>
-                  {WEEKDAYS.map(d => <option key={d} value={d}>{d}</option>)}
-                </select>
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-bold text-[#1B365D] text-base">Weekly Routine (শনিবার – শুক্রবার | ১২৬ স্লট)</h2>
+                <p className="text-xs text-slate-500">5 Classrooms • Weekly Template & Print View</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs no-print">
+                <div className="flex bg-slate-100 p-1 rounded-lg border border-slate-200">
+                  <button
+                    onClick={() => setWeeklyViewMode('grid')}
+                    className={`px-2.5 py-1 rounded font-semibold ${weeklyViewMode === 'grid' ? 'bg-white text-[#1B365D] shadow-xs' : 'text-slate-600'}`}
+                  >
+                    7×4 Matrix
+                  </button>
+                  <button
+                    onClick={() => setWeeklyViewMode('list')}
+                    className={`px-2.5 py-1 rounded font-semibold ${weeklyViewMode === 'list' ? 'bg-white text-[#1B365D] shadow-xs' : 'text-slate-600'}`}
+                  >
+                    126-Slot List
+                  </button>
+                </div>
+                {weeklyViewMode === 'list' && (
+                  <select value={weeklyDay} onChange={e => setWeeklyDay(e.target.value)} className="border rounded-lg px-2.5 py-1.5 bg-amber-50 font-semibold">
+                    <option value="All">All 7 Days</option>
+                    {WEEKDAYS.map(d => <option key={d} value={d}>{d}</option>)}
+                  </select>
+                )}
                 <select value={weeklyCourse} onChange={e => setWeeklyCourse(e.target.value)} className="border rounded-lg px-2.5 py-1.5 bg-amber-50 font-semibold">
                   <option value="All">All Courses</option>
                   {db.courses.filter(c => c.courseType === 'Main').map(c => <option key={c.courseId} value={c.courseId}>{c.courseName}</option>)}
                 </select>
+                <button
+                  onClick={() => window.print()}
+                  className="flex items-center gap-1 bg-[#1B365D] text-white px-3 py-1.5 rounded-lg font-semibold"
+                >
+                  <Printer className="w-3.5 h-3.5" /> Print Weekly
+                </button>
               </div>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="bg-[#1B365D] text-white">
-                    <th className="p-2 text-left">Slot</th>
-                    <th className="p-2 text-center">Day</th>
-                    <th className="p-2 text-center">Period</th>
-                    <th className="p-2 text-left">Course</th>
-                    <th className="p-2 text-left">Subject</th>
-                    <th className="p-2 text-left">Teacher</th>
-                    <th className="p-2 text-center">Room</th>
-                    <th className="p-2 text-left">Book Module</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {db.weeklyRoutine
-                    .filter(w => (weeklyDay === 'All' || w.weekday === weeklyDay) && (weeklyCourse === 'All' || w.courseId === weeklyCourse))
-                    .map(w => (
-                      <tr key={w.slotId} className="border-b border-slate-100 hover:bg-slate-50">
-                        <td className="p-2 font-mono text-[11px]">{w.slotId}</td>
-                        <td className="p-2 text-center font-semibold">{w.weekday}</td>
-                        <td className="p-2 text-center">{w.periodId}</td>
-                        <td className="p-2 font-semibold text-[#1B365D]">{courseMap.get(w.courseId)?.courseName}</td>
-                        <td className="p-2">{subjectMap.get(w.subjectId)?.subjectName}</td>
-                        <td className="p-2">{teacherMap.get(w.teacherId)?.teacherName}</td>
-                        <td className="p-2 text-center">{roomMap.get(w.roomId)?.roomName}</td>
-                        <td className="p-2 truncate max-w-xs">{bookMap.get(w.bookId)?.bookName}</td>
+
+            {weeklyViewMode === 'grid' ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-[11px] border-collapse min-w-[900px]">
+                  <thead>
+                    <tr className="bg-[#1B365D] text-white">
+                      <th className="p-2 border border-slate-300 text-left w-28">Day</th>
+                      {db.setup.periods.map(p => (
+                        <th key={p.periodId} className="p-2 border border-slate-300 text-center">
+                          {p.periodId} ({p.startDisplay}–{p.endDisplay} {db.setup.timeMode})
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {WEEKDAYS.map(day => (
+                      <tr key={day} className="hover:bg-slate-50">
+                        <td className="p-2 border border-slate-200 font-bold text-[#1B365D] bg-slate-50">{day}</td>
+                        {db.setup.periods.map(p => {
+                          const slots = db.weeklyRoutine.filter(
+                            w => w.weekday === day && w.periodId === p.periodId && (weeklyCourse === 'All' || w.courseId === weeklyCourse)
+                          );
+                          return (
+                            <td key={p.periodId} className="p-1.5 border border-slate-200 align-top space-y-1">
+                              {slots.length === 0 ? (
+                                <span className="text-slate-400 text-[10px]">—</span>
+                              ) : (
+                                slots.map(sl => (
+                                  <div key={sl.slotId} className="p-1.5 rounded bg-slate-50 border border-slate-200">
+                                    <div className="font-bold text-[#1B365D]">{courseMap.get(sl.courseId)?.courseName}</div>
+                                    <div className="text-slate-800">{subjectMap.get(sl.subjectId)?.subjectName}</div>
+                                    <div className="text-[10px] text-sky-900 font-medium">
+                                      {teacherMap.get(sl.teacherId)?.teacherName} • {roomMap.get(sl.roomId)?.roomName}
+                                    </div>
+                                  </div>
+                                ))
+                              )}
+                            </td>
+                          );
+                        })}
                       </tr>
                     ))}
-                </tbody>
-              </table>
-            </div>
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="bg-[#1B365D] text-white">
+                      <th className="p-2 text-left">Slot</th>
+                      <th className="p-2 text-center">Day</th>
+                      <th className="p-2 text-center">Period</th>
+                      <th className="p-2 text-left">Course</th>
+                      <th className="p-2 text-left">Subject</th>
+                      <th className="p-2 text-left">Teacher</th>
+                      <th className="p-2 text-center">Room</th>
+                      <th className="p-2 text-left">Book Module</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {db.weeklyRoutine
+                      .filter(w => (weeklyDay === 'All' || w.weekday === weeklyDay) && (weeklyCourse === 'All' || w.courseId === weeklyCourse))
+                      .map(w => (
+                        <tr key={w.slotId} className="border-b border-slate-100 hover:bg-slate-50">
+                          <td className="p-2 font-mono text-[11px]">{w.slotId}</td>
+                          <td className="p-2 text-center font-semibold">{w.weekday}</td>
+                          <td className="p-2 text-center">{w.periodId}</td>
+                          <td className="p-2 font-semibold text-[#1B365D]">{courseMap.get(w.courseId)?.courseName}</td>
+                          <td className="p-2">{subjectMap.get(w.subjectId)?.subjectName}</td>
+                          <td className="p-2">{teacherMap.get(w.teacherId)?.teacherName}</td>
+                          <td className="p-2 text-center">{roomMap.get(w.roomId)?.roomName}</td>
+                          <td className="p-2 truncate max-w-xs">{bookMap.get(w.bookId)?.bookName}</td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         )}
 
@@ -1134,6 +1130,7 @@ export default function AcademicApp({
                     <th className="p-2">Status (Edit)</th>
                     <th className="p-2 text-left">Remarks</th>
                     <th className="p-2">Validation</th>
+                    <th className="p-2">Modal</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1197,6 +1194,15 @@ export default function AcademicApp({
                           />
                         </td>
                         <td className="p-1.5 text-center" title={sev.reason}><Badge text={sev.severity} /></td>
+                        <td className="p-1.5 text-center">
+                          <button
+                            onClick={() => setEditingSession(s)}
+                            className="p-1 rounded bg-slate-100 hover:bg-slate-200 text-[#1B365D]"
+                            title="Open Reschedule & Conflict Checker Modal"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
                       </tr>
                     );
                   })}
@@ -1670,6 +1676,15 @@ export default function AcademicApp({
           isSignedIn={Boolean(user)}
           onClose={() => setImportModalOpen(false)}
           onApply={handleApplyExcelImport}
+        />
+      )}
+      {editingSession && (
+        <SessionActionModal
+          session={editingSession}
+          db={db}
+          isSignedIn={Boolean(user)}
+          onClose={() => setEditingSession(null)}
+          onSave={handleSaveSessionModal}
         />
       )}
     </div>
