@@ -25,6 +25,7 @@ import {
   saveAvailabilityToCloud,
   saveDistributionToCloud,
   saveSessionEditToCloud,
+  saveShortCoursesToCloud,
   subscribeToCloudAcademicState
 } from '@/lib/firestoreSync';
 
@@ -108,7 +109,13 @@ export default function AcademicApp({
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (e) {
-      setAuthError(e instanceof Error ? e.message : 'Google Sign-In failed');
+      const msg = e instanceof Error ? e.message : 'Google Sign-In failed';
+      if (msg.includes('auth/unauthorized-domain')) {
+        setShowEmailForm(true);
+        setAuthError('Google popup domain not yet authorized in Firebase Console (Settings > Authorized domains). Use Email / Password Sign-In below right away.');
+      } else {
+        setAuthError(msg);
+      }
     }
   };
 
@@ -146,9 +153,18 @@ export default function AcademicApp({
 
   // Sessions & TOC pagination/search
   const [sessSearch, setSessSearch] = useState('');
+  const [onlyConflicts, setOnlyConflicts] = useState(false);
   const [sessPage, setSessPage] = useState(0);
   const [tocSearch, setTocSearch] = useState('');
   const [tocFile, setTocFile] = useState('All');
+
+  // Short Course form state
+  const [scTitle, setScTitle] = useState('Short Course');
+  const [scSubject, setScSubject] = useState('স্বাস্থ্য সহকারী প্রস্তুতি');
+  const [scDate, setScDate] = useState('2026-11-05');
+  const [scPeriod, setScPeriod] = useState('P1');
+  const [scTeacher, setScTeacher] = useState(initialDb.teachers[0]?.teacherId || 'T001');
+  const [scRoom, setScRoom] = useState(initialDb.rooms[5]?.roomId || initialDb.rooms[0]?.roomId || 'R106');
 
   // Save helper with localStorage persistence
   const updateDb = (updater: (prev: AcademicDB) => AcademicDB) => {
@@ -249,7 +265,7 @@ export default function AcademicApp({
     }
   };
 
-  const handleSessionFieldEdit = (classId: string, field: 'teacherId' | 'roomId' | 'periodId' | 'scheduledDate', value: string) => {
+  const handleSessionFieldEdit = (classId: string, field: 'teacherId' | 'roomId' | 'periodId' | 'scheduledDate' | 'remarks', value: string) => {
     const activeUser = requireSignedIn();
     if (!activeUser) return;
     let updatedSession: ClassSession | null = null;
@@ -259,6 +275,7 @@ export default function AcademicApp({
       const target = prev.classSessions.find(x => x.classId === classId);
       if (!target) return prev;
       const oldVal = String(target[field]);
+      if (oldVal === value) return prev;
       const today = new Date().toISOString().slice(0, 10);
       const periodObj = prev.setup.periods.find(p => p.periodId === (field === 'periodId' ? value : target.periodId));
       updatedSession = {
@@ -328,6 +345,52 @@ export default function AcademicApp({
     }
   };
 
+  const handleAddShortCourse = (e: React.FormEvent) => {
+    e.preventDefault();
+    const activeUser = requireSignedIn();
+    if (!activeUser) return;
+    let nextShort: AcademicDB['shortCourseSessions'] | null = null;
+    updateDb(prev => {
+      const periodObj = prev.setup.periods.find(p => p.periodId === scPeriod);
+      const newRow: AcademicDB['shortCourseSessions'][number] = {
+        classId: `SC-${String(prev.shortCourseSessions.length + 1).padStart(3, '0')}`,
+        courseId: scTitle === 'Short Course 2' ? 'S02' : 'S01',
+        shortCourseTitle: scTitle,
+        subjectName: scSubject.trim() || 'Special Class',
+        teacherId: scTeacher,
+        scheduledDate: scDate,
+        periodId: scPeriod,
+        startTime: periodObj?.startDisplay || '03:00',
+        endTime: periodObj?.endDisplay || '05:00',
+        duration: prev.setup.classDurationMinutes || 120,
+        roomId: scRoom,
+        bookId: 'BK-033',
+        chapterId: 'CHP-0430',
+        topicId: 'TPC-0440',
+        classStatus: 'Planned',
+        remarks: 'Added via Web Console'
+      };
+      nextShort = [...prev.shortCourseSessions, newRow];
+      return { ...prev, shortCourseSessions: nextShort };
+    });
+    if (nextShort) {
+      saveShortCoursesToCloud(nextShort, activeUser).catch(err => setCloudMsg(`Save failed: ${err.message}`));
+    }
+  };
+
+  const handleShortCourseStatus = (classId: string, status: string) => {
+    const activeUser = requireSignedIn();
+    if (!activeUser) return;
+    let nextShort: AcademicDB['shortCourseSessions'] | null = null;
+    updateDb(prev => {
+      nextShort = prev.shortCourseSessions.map(sc => (sc.classId === classId ? { ...sc, classStatus: status } : sc));
+      return { ...prev, shortCourseSessions: nextShort };
+    });
+    if (nextShort) {
+      saveShortCoursesToCloud(nextShort, activeUser).catch(err => setCloudMsg(`Save failed: ${err.message}`));
+    }
+  };
+
   const navItems: { key: TabKey; label: string; icon: React.ReactNode }[] = [
     { key: 'dashboard', label: 'Executive Dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
     { key: 'daily', label: 'Daily Routine', icon: <Calendar className="w-4 h-4" /> },
@@ -360,13 +423,17 @@ export default function AcademicApp({
   const searchedSessions = useMemo(() => {
     const q = sessSearch.trim().toLowerCase();
     return filteredSessions.filter(s => {
+      if (onlyConflicts) {
+        const sev = validation.sessionSeverity[s.classId]?.severity || 'OK';
+        if (sev === 'OK') return false;
+      }
       if (!q) return true;
       const cName = courseMap.get(s.courseId)?.courseName.toLowerCase() || '';
       const subName = subjectMap.get(s.subjectId)?.subjectName.toLowerCase() || '';
       const tName = teacherMap.get(s.teacherId)?.teacherName.toLowerCase() || '';
       return s.classId.toLowerCase().includes(q) || s.scheduledDate.includes(q) || cName.includes(q) || subName.includes(q) || tName.includes(q);
     });
-  }, [filteredSessions, sessSearch, courseMap, subjectMap, teacherMap]);
+  }, [filteredSessions, sessSearch, onlyConflicts, validation.sessionSeverity, courseMap, subjectMap, teacherMap]);
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-[#F4F6F9]">
@@ -824,7 +891,15 @@ export default function AcademicApp({
           <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-bold text-[#1B365D] text-base">Central Class Sessions (কেন্দ্রীয় ক্লাস ডেটাবেজ — {searchedSessions.length} Rows)</h2>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-slate-100 px-2.5 py-1.5 rounded-lg cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={onlyConflicts}
+                    onChange={e => { setOnlyConflicts(e.target.checked); setSessPage(0); }}
+                  />
+                  Only Flagged / Conflicts
+                </label>
                 <div className="relative">
                   <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
                   <input
@@ -854,6 +929,7 @@ export default function AcademicApp({
                     <th className="p-2 text-left">Teacher (Edit)</th>
                     <th className="p-2">Room (Edit)</th>
                     <th className="p-2">Status (Edit)</th>
+                    <th className="p-2 text-left">Remarks</th>
                     <th className="p-2">Validation</th>
                   </tr>
                 </thead>
@@ -908,6 +984,14 @@ export default function AcademicApp({
                           >
                             {['Planned', 'Completed', 'Cancelled', 'Rescheduled', 'Pending'].map(st => <option key={st} value={st}>{st}</option>)}
                           </select>
+                        </td>
+                        <td className="p-1.5">
+                          <input
+                            defaultValue={s.remarks || ''}
+                            onBlur={e => handleSessionFieldEdit(s.classId, 'remarks', e.target.value)}
+                            placeholder="Add note..."
+                            className="border rounded px-1.5 py-0.5 bg-amber-50/50 w-28 text-[11px]"
+                          />
                         </td>
                         <td className="p-1.5 text-center" title={sev.reason}><Badge text={sev.severity} /></td>
                       </tr>
@@ -1170,8 +1254,45 @@ export default function AcademicApp({
               </table>
             </div>
 
-            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
-              <h3 className="font-bold text-[#1B365D] text-sm mb-2">Short Course Slots (Excluded from 3,258 Main Target, Shares Conflict Engine)</h3>
+            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-4 overflow-x-auto">
+              <div>
+                <h3 className="font-bold text-[#1B365D] text-sm">Short Course Slots (Excluded from 3,258 Main Target, Shares Conflict Engine)</h3>
+                <p className="text-xs text-slate-500">Add or update Short Course sessions below (requires Firebase Auth sign-in; auto-checks room & teacher double-booking).</p>
+              </div>
+              <form onSubmit={handleAddShortCourse} className="grid grid-cols-2 sm:grid-cols-7 gap-2 text-xs bg-slate-50 p-3 rounded-lg border border-slate-200">
+                <select value={scTitle} onChange={e => setScTitle(e.target.value)} className="border rounded px-2 py-1.5 bg-white">
+                  <option value="Short Course">Short Course</option>
+                  <option value="Short Course 2">Short Course 2</option>
+                </select>
+                <input
+                  value={scSubject}
+                  onChange={e => setScSubject(e.target.value)}
+                  placeholder="Subject / Topic"
+                  className="border rounded px-2 py-1.5 bg-white sm:col-span-2"
+                />
+                <input
+                  type="date"
+                  min={db.setup.startDate}
+                  max={db.setup.endDate}
+                  value={scDate}
+                  onChange={e => setScDate(e.target.value)}
+                  className="border rounded px-2 py-1.5 bg-white"
+                />
+                <select value={scPeriod} onChange={e => setScPeriod(e.target.value)} className="border rounded px-2 py-1.5 bg-white">
+                  {db.setup.periods.map(p => <option key={p.periodId} value={p.periodId}>{p.periodId} ({p.startDisplay})</option>)}
+                </select>
+                <select value={scTeacher} onChange={e => setScTeacher(e.target.value)} className="border rounded px-2 py-1.5 bg-white">
+                  {db.teachers.map(t => <option key={t.teacherId} value={t.teacherId}>{t.teacherName}</option>)}
+                </select>
+                <div className="flex gap-1.5">
+                  <select value={scRoom} onChange={e => setScRoom(e.target.value)} className="border rounded px-2 py-1.5 bg-white flex-1">
+                    {db.rooms.map(r => <option key={r.roomId} value={r.roomId}>{r.roomName}</option>)}
+                  </select>
+                  <button type="submit" className="bg-[#1B365D] hover:bg-sky-900 text-white px-3 py-1.5 rounded font-semibold shrink-0">
+                    + Add
+                  </button>
+                </div>
+              </form>
               <table className="w-full text-xs">
                 <thead>
                   <tr className="bg-slate-700 text-white">
@@ -1182,7 +1303,7 @@ export default function AcademicApp({
                     <th className="p-2 text-center">Period</th>
                     <th className="p-2 text-left">Teacher</th>
                     <th className="p-2 text-center">Room</th>
-                    <th className="p-2 text-center">Status</th>
+                    <th className="p-2 text-center">Status (Edit)</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1195,7 +1316,15 @@ export default function AcademicApp({
                       <td className="p-2 text-center">{sc.periodId}</td>
                       <td className="p-2">{teacherMap.get(sc.teacherId)?.teacherName}</td>
                       <td className="p-2 text-center">{roomMap.get(sc.roomId)?.roomName}</td>
-                      <td className="p-2 text-center"><Badge text={sc.classStatus} /></td>
+                      <td className="p-2 text-center">
+                        <select
+                          value={sc.classStatus}
+                          onChange={e => handleShortCourseStatus(sc.classId, e.target.value)}
+                          className="border rounded px-1.5 py-0.5 bg-amber-50 font-semibold"
+                        >
+                          {['Planned', 'Completed', 'Cancelled', 'Rescheduled', 'Pending'].map(st => <option key={st} value={st}>{st}</option>)}
+                        </select>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

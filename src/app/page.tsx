@@ -10,16 +10,16 @@ export default function HomePage() {
 
   const loadFresh = async () => {
     try {
+      const res = await fetch('/academic_db.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = (await res.json()) as AcademicDB;
+      setDb(json);
+    } catch (err) {
       const saved = typeof window !== 'undefined' ? localStorage.getItem('ams_db_override_v2') : null;
       if (saved) {
         setDb(JSON.parse(saved));
         return;
       }
-      const res = await fetch('/academic_db.json');
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = (await res.json()) as AcademicDB;
-      setDb(json);
-    } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load academic database');
     }
   };

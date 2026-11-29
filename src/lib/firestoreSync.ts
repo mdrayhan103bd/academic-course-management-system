@@ -244,6 +244,15 @@ export async function saveDistributionToCloud(distList: ClassDistribution[], use
   });
 }
 
+export async function saveShortCoursesToCloud(sessions: ShortCourseSession[], user: User) {
+  await setDoc(doc(firestoreDb, 'academic_overrides', 'short_courses'), {
+    sessions,
+    updatedByUid: user.uid,
+    updatedByEmail: user.email || '',
+    updatedAt: new Date().toISOString()
+  });
+}
+
 export async function appendAuditLogToCloud(entry: AuditEntry, user: User) {
   await setDoc(doc(firestoreDb, 'audit_logs', entry.changeId), {
     changeId: entry.changeId,
