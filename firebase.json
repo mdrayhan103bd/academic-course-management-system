@@ -1,0 +1,21 @@
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "auth": {
+    "providers": {
+      "anonymous": false,
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "Academic Course Management",
+        "supportEmail": "md.rayhan103.bd@gmail.com",
+        "authorizedRedirectUris": [
+          "https://academic-course-mgmt-2026.firebaseapp.com/__/auth/handler",
+          "https://academic-course-management-system-pi.vercel.app/__/auth/handler",
+          "http://localhost:3000/__/auth/handler"
+        ]
+      }
+    }
+  }
+}

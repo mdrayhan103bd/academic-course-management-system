@@ -1,0 +1,299 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Firebase Project: academic-course-mgmt-2026
+//
+// Access Model:
+//   - Public read-only access (allow read: if true) for students/viewers
+//     on the four explicitly published operational collections below.
+//   - Authenticated Firebase users (request.auth != null) required for writes.
+//   - No client-side deletion on any collection; audit_logs is append-only.
+//   - NOTE: Because these collections are publicly readable, actor email fields
+//     (updatedByEmail, lastSyncedByEmail) are visible to viewers; only
+//     institutional/non-sensitive emails or empty strings should be stored.
+//
+// Collection: academic_overrides
+// Document ID: 'availability' | 'distribution' | 'short_courses'
+// Fields:
+//   - byTeacherId: map (required for 'availability', max 200 entries)
+//   - byDistId: map (required for 'distribution', max 500 entries)
+//   - sessions: list (required for 'short_courses', max 200 items)
+//   - updatedAt: timestamp | string (required, string 1..64 chars)
+//   - updatedByUid: string (required, 1..128 chars, == request.auth.uid)
+//   - updatedByEmail: string (required, 0..254 chars, valid email or empty)
+//
+// Collection: session_edits
+// Document ID: {classId} (1..32 chars, e.g. 'CLS-0001')
+// Fields:
+//   - classId: string (required, 1..32 chars, == document ID)
+//   - classStatus: string (required, enum: Planned|Completed|Cancelled|Rescheduled|Pending)
+//   - teacherId: string (optional, 0..32 chars)
+//   - roomId: string (optional, 0..32 chars)
+//   - periodId: string (optional, 0..16 chars)
+//   - scheduledDate: string (optional, 0..32 chars)
+//   - startTime: string (optional, 0..16 chars)
+//   - endTime: string (optional, 0..16 chars)
+//   - completionDate: string (optional, 0..32 chars)
+//   - actualDuration: string (0..16 chars) | number (0..1440) (optional)
+//   - remarks: string (optional, 0..500 chars)
+//   - lastModifiedDate: string (optional, 0..64 chars)
+//   - updatedByUid: string (required, 1..128 chars, == request.auth.uid)
+//   - updatedByEmail: string (required, 0..254 chars, valid email or empty)
+//   - updatedAt: timestamp | string (required, string 1..64 chars)
+//
+// Collection: audit_logs (Immutable append-only)
+// Document ID: {changeId} (1..64 chars, e.g. 'AUD-0001')
+// Fields:
+//   - changeId: string (required, 1..64 chars, == document ID)
+//   - classId: string (required, 1..64 chars)
+//   - oldValue: string (required, 0..500 chars)
+//   - newValue: string (required, 0..500 chars)
+//   - changedField: string (required, 1..64 chars)
+//   - modifiedBy: string (required, 1..100 chars)
+//   - modifiedByUid: string (required, 1..128 chars, == request.auth.uid)
+//   - modificationDate: string (required, 1..64 chars)
+//   - reason: string (required, 0..500 chars)
+//   - createdAt: timestamp | string (required, string 1..64 chars)
+//
+// Collection: sync_meta
+// Document ID: 'workbook_sync'
+// Fields:
+//   - version: string (required, 1..32 chars)
+//   - lastSyncedAt: timestamp | string (required, string 1..64 chars)
+//   - lastSyncedByUid: string (required, 1..128 chars, == request.auth.uid)
+//   - lastSyncedByEmail: string (required, 0..254 chars, valid email or empty)
+//   - totalSessions: int (required, 0..100000)
+//   - note: string (optional, 0..500 chars)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the caller is authenticated via Firebase Auth
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Validate required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate document contains only allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate required string field length
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+             request.resource.data[field].size() >= minLen &&
+             request.resource.data[field].size() <= maxLen;
+    }
+
+    // Validate optional string field (if present, must be string within bounds)
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+             (request.resource.data[field] is string &&
+              request.resource.data[field].size() >= minLen &&
+              request.resource.data[field].size() <= maxLen);
+    }
+
+    // Validate email format
+    function isValidEmail(email) {
+      return email is string &&
+             email.size() <= 254 &&
+             email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Validate actor email matches auth token email when present, or is valid/empty
+    function isValidActorEmail(email) {
+      return email is string &&
+             email.size() <= 254 &&
+             (
+               ('email' in request.auth.token && request.auth.token.email is string)
+                 ? (email == request.auth.token.email || email == '')
+                 : (email == '' || isValidEmail(email))
+             );
+    }
+
+    // Validate timestamp or bounded ISO/date string
+    function isValidTimestampOrDateString(val) {
+      return (val is timestamp) ||
+             (val is string && val.size() >= 1 && val.size() <= 64);
+    }
+
+    // Validate actor UID matches authenticated caller
+    function isValidActorUid(uid) {
+      return uid is string &&
+             uid.size() >= 1 &&
+             uid.size() <= 128 &&
+             uid == request.auth.uid;
+    }
+
+    // Validate optional actualDuration (string or non-negative minutes)
+    function isValidOptionalDuration(data) {
+      return !('actualDuration' in data) ||
+             (data.actualDuration is string && data.actualDuration.size() <= 16) ||
+             ((data.actualDuration is int || data.actualDuration is float) &&
+              data.actualDuration >= 0 &&
+              data.actualDuration <= 1440);
+    }
+
+    // Validate allowed classStatus enum values
+    function isValidClassStatus(status) {
+      return status is string &&
+             status in ['Planned', 'Completed', 'Cancelled', 'Rescheduled', 'Pending'];
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidOverrideMeta(data) {
+      return isValidTimestampOrDateString(data.updatedAt) &&
+             isValidActorUid(data.updatedByUid) &&
+             isValidActorEmail(data.updatedByEmail);
+    }
+
+    function isValidAcademicOverride(docId, data) {
+      return (docId == 'availability' &&
+              hasOnlyAllowedFields(['byTeacherId', 'updatedAt', 'updatedByUid', 'updatedByEmail']) &&
+              hasRequiredFields(['byTeacherId', 'updatedAt', 'updatedByUid', 'updatedByEmail']) &&
+              isValidOverrideMeta(data) &&
+              data.byTeacherId is map &&
+              data.byTeacherId.size() <= 200) ||
+             (docId == 'distribution' &&
+              hasOnlyAllowedFields(['byDistId', 'updatedAt', 'updatedByUid', 'updatedByEmail']) &&
+              hasRequiredFields(['byDistId', 'updatedAt', 'updatedByUid', 'updatedByEmail']) &&
+              isValidOverrideMeta(data) &&
+              data.byDistId is map &&
+              data.byDistId.size() <= 500) ||
+             (docId == 'short_courses' &&
+              hasOnlyAllowedFields(['sessions', 'updatedAt', 'updatedByUid', 'updatedByEmail']) &&
+              hasRequiredFields(['sessions', 'updatedAt', 'updatedByUid', 'updatedByEmail']) &&
+              isValidOverrideMeta(data) &&
+              data.sessions is list &&
+              data.sessions.size() <= 200);
+    }
+
+    function isValidSessionEdit(classId, data) {
+      return classId.size() >= 1 &&
+             classId.size() <= 32 &&
+             hasOnlyAllowedFields([
+               'classId', 'classStatus', 'teacherId', 'roomId', 'periodId',
+               'scheduledDate', 'startTime', 'endTime', 'completionDate',
+               'actualDuration', 'remarks', 'lastModifiedDate',
+               'updatedByUid', 'updatedByEmail', 'updatedAt'
+             ]) &&
+             hasRequiredFields([
+               'classId', 'classStatus', 'updatedByUid', 'updatedByEmail', 'updatedAt'
+             ]) &&
+             validStringLength('classId', 1, 32) &&
+             data.classId == classId &&
+             isValidClassStatus(data.classStatus) &&
+             isValidOptionalString('teacherId', 0, 32) &&
+             isValidOptionalString('roomId', 0, 32) &&
+             isValidOptionalString('periodId', 0, 16) &&
+             isValidOptionalString('scheduledDate', 0, 32) &&
+             isValidOptionalString('startTime', 0, 16) &&
+             isValidOptionalString('endTime', 0, 16) &&
+             isValidOptionalString('completionDate', 0, 32) &&
+             isValidOptionalDuration(data) &&
+             isValidOptionalString('remarks', 0, 500) &&
+             isValidOptionalString('lastModifiedDate', 0, 64) &&
+             isValidActorUid(data.updatedByUid) &&
+             isValidActorEmail(data.updatedByEmail) &&
+             isValidTimestampOrDateString(data.updatedAt);
+    }
+
+    function isValidAuditLog(changeId, data) {
+      return changeId.size() >= 1 &&
+             changeId.size() <= 64 &&
+             hasOnlyAllowedFields([
+               'changeId', 'classId', 'oldValue', 'newValue', 'changedField',
+               'modifiedBy', 'modifiedByUid', 'modificationDate', 'reason', 'createdAt'
+             ]) &&
+             hasRequiredFields([
+               'changeId', 'classId', 'oldValue', 'newValue', 'changedField',
+               'modifiedBy', 'modifiedByUid', 'modificationDate', 'reason', 'createdAt'
+             ]) &&
+             validStringLength('changeId', 1, 64) &&
+             data.changeId == changeId &&
+             validStringLength('classId', 1, 64) &&
+             validStringLength('oldValue', 0, 500) &&
+             validStringLength('newValue', 0, 500) &&
+             validStringLength('changedField', 1, 64) &&
+             validStringLength('modifiedBy', 1, 100) &&
+             isValidActorUid(data.modifiedByUid) &&
+             validStringLength('modificationDate', 1, 64) &&
+             validStringLength('reason', 0, 500) &&
+             isValidTimestampOrDateString(data.createdAt);
+    }
+
+    function isValidSyncMeta(metaId, data) {
+      return metaId == 'workbook_sync' &&
+             hasOnlyAllowedFields([
+               'version', 'lastSyncedAt', 'lastSyncedByUid',
+               'lastSyncedByEmail', 'totalSessions', 'note'
+             ]) &&
+             hasRequiredFields([
+               'version', 'lastSyncedAt', 'lastSyncedByUid',
+               'lastSyncedByEmail', 'totalSessions'
+             ]) &&
+             validStringLength('version', 1, 32) &&
+             isValidTimestampOrDateString(data.lastSyncedAt) &&
+             isValidActorUid(data.lastSyncedByUid) &&
+             isValidActorEmail(data.lastSyncedByEmail) &&
+             data.totalSessions is int &&
+             data.totalSessions >= 0 &&
+             data.totalSessions <= 100000 &&
+             isValidOptionalString('note', 0, 500);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Shared academic overrides (availability, distribution, short_courses)
+    match /academic_overrides/{docId} {
+      allow read: if true;
+      allow create, update: if isSignedIn() && isValidAcademicOverride(docId, request.resource.data);
+      allow delete: if false;
+    }
+
+    // Per-session live edits keyed by classId
+    match /session_edits/{classId} {
+      allow read: if true;
+      allow create, update: if isSignedIn() && isValidSessionEdit(classId, request.resource.data);
+      allow delete: if false;
+    }
+
+    // Immutable append-only audit trail
+    match /audit_logs/{changeId} {
+      allow read: if true;
+      allow create: if isSignedIn() && isValidAuditLog(changeId, request.resource.data);
+      allow update, delete: if false;
+    }
+
+    // Workbook synchronization metadata singleton
+    match /sync_meta/{metaId} {
+      allow read: if true;
+      allow create, update: if isSignedIn() && isValidSyncMeta(metaId, request.resource.data);
+      allow delete: if false;
+    }
+
+    // Catch-all default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

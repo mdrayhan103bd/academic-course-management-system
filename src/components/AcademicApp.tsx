@@ -1,13 +1,32 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   LayoutDashboard, Calendar, CalendarDays, ClipboardCheck, Layers,
   Users, BookOpen, Building2, AlertTriangle, HelpCircle,
-  Download, Printer, RotateCcw, CheckCircle2, Search, ShieldAlert
+  Download, Printer, RotateCcw, CheckCircle2, Search, ShieldAlert,
+  Cloud, LogIn, LogOut, Lock
 } from 'lucide-react';
+import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  type User
+} from 'firebase/auth';
 import { AcademicDB, AvailCode, ClassSession, Weekday } from '@/lib/types';
 import { exportToCSV, exportToJSON, getMonthLabel, validateDatabase } from '@/lib/engine';
+import { auth, googleProvider } from '@/lib/firebase';
+import {
+  appendAuditLogToCloud,
+  applyCloudStateToDb,
+  type CloudSnapshotState,
+  saveAvailabilityToCloud,
+  saveDistributionToCloud,
+  saveSessionEditToCloud,
+  subscribeToCloudAcademicState
+} from '@/lib/firestoreSync';
 
 type TabKey =
   | 'dashboard'
@@ -43,8 +62,74 @@ export default function AcademicApp({
   initialDb: AcademicDB;
   onReset: () => void;
 }) {
+  const [baseDb] = useState<AcademicDB>(initialDb);
   const [db, setDb] = useState<AcademicDB>(initialDb);
   const [tab, setTab] = useState<TabKey>('dashboard');
+
+  // Firebase Auth & Real-Time Firestore State
+  const [user, setUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [showEmailForm, setShowEmailForm] = useState(false);
+  const [emailInput, setEmailInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [cloudStatus, setCloudStatus] = useState<'connecting' | 'synced' | 'error'>('connecting');
+  const [cloudMsg, setCloudMsg] = useState('Connecting to Firebase Firestore...');
+
+  useEffect(() => {
+    const unsubAuth = onAuthStateChanged(auth, u => {
+      setUser(u);
+      setAuthLoading(false);
+    });
+    const unsubCloud = subscribeToCloudAcademicState(
+      (snapshot: CloudSnapshotState) => {
+        setDb(applyCloudStateToDb(baseDb, snapshot));
+        setCloudStatus('synced');
+        const editCount = Object.keys(snapshot.sessionEdits).length;
+        setCloudMsg(
+          editCount > 0
+            ? `Firestore Live (${editCount} cloud edits synced)`
+            : 'Firestore Live (Baseline Synced)'
+        );
+      },
+      errMsg => {
+        setCloudStatus('error');
+        setCloudMsg(`Cloud offline/fallback: ${errMsg}`);
+      }
+    );
+    return () => {
+      unsubAuth();
+      unsubCloud();
+    };
+  }, [baseDb]);
+
+  const handleGoogleSignIn = async () => {
+    setAuthError('');
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (e) {
+      setAuthError(e instanceof Error ? e.message : 'Google Sign-In failed');
+    }
+  };
+
+  const handleEmailAuth = async (mode: 'signin' | 'signup') => {
+    setAuthError('');
+    try {
+      if (mode === 'signin') {
+        await signInWithEmailAndPassword(auth, emailInput.trim(), passwordInput);
+      } else {
+        await createUserWithEmailAndPassword(auth, emailInput.trim(), passwordInput);
+      }
+      setShowEmailForm(false);
+      setPasswordInput('');
+    } catch (e) {
+      setAuthError(e instanceof Error ? e.message : 'Email authentication failed');
+    }
+  };
+
+  const handleSignOut = async () => {
+    await signOut(auth);
+  };
 
   // Dashboard filters
   const [fCourse, setFCourse] = useState('All');
@@ -113,95 +198,134 @@ export default function AcademicApp({
     return { planned, completed, cancelled, rescheduled, remaining, total: active.length };
   }, [db.classSessions]);
 
-  // Actions
+  // Actions (Authenticated -> Firebase Firestore Real-Time Sync)
+  const requireSignedIn = (): User | null => {
+    if (!user) {
+      setAuthError('Sign in required: Public viewers are Read-Only. Please sign in from the sidebar to edit and save to Firebase.');
+      return null;
+    }
+    return user;
+  };
+
   const handleStatusChange = (classId: string, newStatus: ClassSession['classStatus']) => {
+    const activeUser = requireSignedIn();
+    if (!activeUser) return;
+    let updatedSession: ClassSession | null = null;
+    let logEntry: AcademicDB['auditLog'][number] | null = null;
+
     updateDb(prev => {
       const target = prev.classSessions.find(x => x.classId === classId);
       if (!target) return prev;
       const oldVal = target.classStatus;
       const today = new Date().toISOString().slice(0, 10);
+      updatedSession = {
+        ...target,
+        classStatus: newStatus,
+        completionDate: newStatus === 'Completed' ? today : target.completionDate,
+        lastModifiedDate: today
+      };
+      logEntry = {
+        changeId: `AUD-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        classId,
+        oldValue: oldVal,
+        newValue: newStatus,
+        changedField: 'Class Status',
+        modifiedBy: activeUser.email || 'Web Admin',
+        modificationDate: today,
+        reason: 'Status updated in Web Console'
+      };
       return {
         ...prev,
-        classSessions: prev.classSessions.map(s =>
-          s.classId === classId
-            ? { ...s, classStatus: newStatus, completionDate: newStatus === 'Completed' ? today : s.completionDate, lastModifiedDate: today }
-            : s
-        ),
-        auditLog: [
-          {
-            changeId: `AUD-${String(prev.auditLog.length + 1).padStart(4, '0')}`,
-            classId,
-            oldValue: oldVal,
-            newValue: newStatus,
-            changedField: 'Class Status',
-            modifiedBy: 'Web Admin',
-            modificationDate: today,
-            reason: 'Status updated in Web Console'
-          },
-          ...prev.auditLog
-        ]
+        classSessions: prev.classSessions.map(s => (s.classId === classId ? updatedSession! : s)),
+        auditLog: [logEntry, ...prev.auditLog]
       };
     });
+
+    if (updatedSession) {
+      saveSessionEditToCloud(updatedSession, activeUser).catch(e => setCloudMsg(`Save failed: ${e.message}`));
+    }
+    if (logEntry) {
+      appendAuditLogToCloud(logEntry, activeUser).catch(() => {});
+    }
   };
 
   const handleSessionFieldEdit = (classId: string, field: 'teacherId' | 'roomId' | 'periodId' | 'scheduledDate', value: string) => {
+    const activeUser = requireSignedIn();
+    if (!activeUser) return;
+    let updatedSession: ClassSession | null = null;
+    let logEntry: AcademicDB['auditLog'][number] | null = null;
+
     updateDb(prev => {
       const target = prev.classSessions.find(x => x.classId === classId);
       if (!target) return prev;
       const oldVal = String(target[field]);
       const today = new Date().toISOString().slice(0, 10);
       const periodObj = prev.setup.periods.find(p => p.periodId === (field === 'periodId' ? value : target.periodId));
+      updatedSession = {
+        ...target,
+        [field]: value,
+        startTime: periodObj?.startDisplay || target.startTime,
+        endTime: periodObj?.endDisplay || target.endTime,
+        lastModifiedDate: today
+      };
+      logEntry = {
+        changeId: `AUD-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        classId,
+        oldValue: oldVal,
+        newValue: value,
+        changedField: field,
+        modifiedBy: activeUser.email || 'Web Admin',
+        modificationDate: today,
+        reason: `Edited ${field} via Web Console`
+      };
       return {
         ...prev,
-        classSessions: prev.classSessions.map(s =>
-          s.classId === classId
-            ? {
-                ...s,
-                [field]: value,
-                startTime: periodObj?.startDisplay || s.startTime,
-                endTime: periodObj?.endDisplay || s.endTime,
-                lastModifiedDate: today
-              }
-            : s
-        ),
-        auditLog: [
-          {
-            changeId: `AUD-${String(prev.auditLog.length + 1).padStart(4, '0')}`,
-            classId,
-            oldValue: oldVal,
-            newValue: value,
-            changedField: field,
-            modifiedBy: 'Web Admin',
-            modificationDate: today,
-            reason: `Edited ${field} via Web Console`
-          },
-          ...prev.auditLog
-        ]
+        classSessions: prev.classSessions.map(s => (s.classId === classId ? updatedSession! : s)),
+        auditLog: [logEntry, ...prev.auditLog]
       };
     });
+
+    if (updatedSession) {
+      saveSessionEditToCloud(updatedSession, activeUser).catch(e => setCloudMsg(`Save failed: ${e.message}`));
+    }
+    if (logEntry) {
+      appendAuditLogToCloud(logEntry, activeUser).catch(() => {});
+    }
   };
 
   const handleToggleAvail = (teacherId: string, day: Weekday) => {
+    const activeUser = requireSignedIn();
+    if (!activeUser) return;
     const order: AvailCode[] = ['OK', '-', 'Unverified'];
-    updateDb(prev => ({
-      ...prev,
-      availability: prev.availability.map(a => {
+    let nextAvailList: AcademicDB['availability'] | null = null;
+    updateDb(prev => {
+      nextAvailList = prev.availability.map(a => {
         if (a.teacherId !== teacherId) return a;
         const nextCode = order[(order.indexOf(a[day]) + 1) % order.length];
         return { ...a, [day]: nextCode, verificationStatus: nextCode === 'Unverified' ? 'Unverified' : 'Verified (Web)' };
-      })
-    }));
+      });
+      return { ...prev, availability: nextAvailList };
+    });
+    if (nextAvailList) {
+      saveAvailabilityToCloud(nextAvailList, activeUser).catch(e => setCloudMsg(`Save failed: ${e.message}`));
+    }
   };
 
   const handleDistributionChange = (distId: string, newApproved: number) => {
-    updateDb(prev => ({
-      ...prev,
-      classDistribution: prev.classDistribution.map(d =>
+    const activeUser = requireSignedIn();
+    if (!activeUser) return;
+    let nextDistList: AcademicDB['classDistribution'] | null = null;
+    updateDb(prev => {
+      nextDistList = prev.classDistribution.map(d =>
         d.distId === distId
-          ? { ...d, approvedClasses: newApproved, adjustment: newApproved - d.proposedClasses, approvalStatus: 'Modified (Pending Save)' }
+          ? { ...d, approvedClasses: newApproved, adjustment: newApproved - d.proposedClasses, approvalStatus: 'Modified (Cloud Synced)' }
           : d
-      )
-    }));
+      );
+      return { ...prev, classDistribution: nextDistList };
+    });
+    if (nextDistList) {
+      saveDistributionToCloud(nextDistList, activeUser).catch(e => setCloudMsg(`Save failed: ${e.message}`));
+    }
   };
 
   const navItems: { key: TabKey; label: string; icon: React.ReactNode }[] = [
@@ -270,7 +394,94 @@ export default function AcademicApp({
             </button>
           ))}
         </nav>
-        <div className="p-3 border-t border-white/15 space-y-2 text-xs">
+        <div className="p-3 border-t border-white/15 space-y-2.5 text-xs">
+          {/* Firebase Cloud Sync & Admin Auth */}
+          <div className="rounded-lg bg-white/10 p-2.5 space-y-2">
+            <div className="flex items-center justify-between gap-1">
+              <span className="flex items-center gap-1.5 font-semibold text-sky-200">
+                <Cloud className="w-3.5 h-3.5" /> Firebase Sync
+              </span>
+              <span
+                className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                  cloudStatus === 'synced'
+                    ? 'bg-emerald-500/25 text-emerald-200'
+                    : cloudStatus === 'error'
+                    ? 'bg-amber-500/30 text-amber-100'
+                    : 'bg-sky-500/25 text-sky-100'
+                }`}
+              >
+                {cloudStatus === 'synced' ? 'LIVE' : cloudStatus === 'error' ? 'LOCAL' : 'INIT'}
+              </span>
+            </div>
+            <div className="text-[11px] text-slate-200 leading-snug">{cloudMsg}</div>
+
+            {authLoading ? (
+              <div className="text-[11px] text-slate-300">Checking auth...</div>
+            ) : user ? (
+              <div className="space-y-1.5 pt-1 border-t border-white/15">
+                <div className="text-[11px] text-emerald-200 font-semibold truncate" title={user.email || user.uid}>
+                  Admin: {user.email || user.displayName || user.uid}
+                </div>
+                <button
+                  onClick={handleSignOut}
+                  className="w-full flex items-center justify-center gap-1 bg-white/15 hover:bg-white/25 py-1 rounded text-[11px] font-semibold"
+                >
+                  <LogOut className="w-3 h-3" /> Sign Out
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-1.5 pt-1 border-t border-white/15">
+                <div className="flex items-center gap-1 text-[11px] text-amber-200">
+                  <Lock className="w-3 h-3 shrink-0" /> Read-Only (Sign in to edit)
+                </div>
+                <button
+                  onClick={handleGoogleSignIn}
+                  className="w-full flex items-center justify-center gap-1 bg-emerald-500 hover:bg-emerald-600 text-white py-1.5 rounded font-semibold"
+                >
+                  <LogIn className="w-3.5 h-3.5" /> Sign in with Google
+                </button>
+                <button
+                  onClick={() => setShowEmailForm(v => !v)}
+                  className="w-full text-center text-[11px] text-sky-200 hover:underline"
+                >
+                  {showEmailForm ? 'Hide Email Form' : 'Use Email / Password'}
+                </button>
+                {showEmailForm && (
+                  <div className="space-y-1.5 pt-1">
+                    <input
+                      type="email"
+                      value={emailInput}
+                      onChange={e => setEmailInput(e.target.value)}
+                      placeholder="Admin email"
+                      className="w-full px-2 py-1 rounded text-slate-900 bg-white text-[11px]"
+                    />
+                    <input
+                      type="password"
+                      value={passwordInput}
+                      onChange={e => setPasswordInput(e.target.value)}
+                      placeholder="Password"
+                      className="w-full px-2 py-1 rounded text-slate-900 bg-white text-[11px]"
+                    />
+                    <div className="flex gap-1">
+                      <button
+                        onClick={() => handleEmailAuth('signin')}
+                        className="flex-1 bg-sky-500 hover:bg-sky-600 text-white py-1 rounded text-[11px] font-semibold"
+                      >
+                        Sign In
+                      </button>
+                      <button
+                        onClick={() => handleEmailAuth('signup')}
+                        className="flex-1 bg-white/20 hover:bg-white/30 text-white py-1 rounded text-[11px] font-semibold"
+                      >
+                        Register
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
           <button
             onClick={() => exportToJSON('academic_db_export.json', db)}
             className="w-full flex items-center justify-center gap-1.5 bg-white/10 hover:bg-white/20 py-1.5 rounded text-white font-medium"
@@ -291,6 +502,12 @@ export default function AcademicApp({
 
       {/* Main Content */}
       <main className="flex-1 p-4 lg:p-6 overflow-x-hidden">
+        {authError && (
+          <div className="mb-3 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs text-rose-800 no-print">
+            <span>{authError}</span>
+            <button onClick={() => setAuthError('')} className="font-bold underline shrink-0">Dismiss</button>
+          </div>
+        )}
         {/* Top Missing/Unverified Data Alert */}
         <div className="mb-4 bg-amber-50 border border-amber-200 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-900 no-print">
           <div className="flex items-start gap-2">
@@ -301,6 +518,8 @@ export default function AcademicApp({
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            <Badge text={user ? 'Active' : 'Pending'} />
+            <span className="font-semibold">{user ? 'Admin Edit Mode' : 'Public Read-Only'}</span>
             <Badge text={validation.criticalCount === 0 ? 'OK' : 'Critical'} />
             <span className="font-semibold">{validation.criticalCount} Critical / {validation.warningCount} Warn</span>
           </div>
