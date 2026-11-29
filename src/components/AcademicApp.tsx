@@ -5,7 +5,7 @@ import {
   LayoutDashboard, Calendar, CalendarDays, ClipboardCheck, Layers,
   Users, BookOpen, Building2, AlertTriangle, HelpCircle,
   Download, Printer, RotateCcw, CheckCircle2, Search, ShieldAlert,
-  Cloud, LogIn, LogOut, Lock
+  Cloud, LogIn, LogOut, Lock, FileSpreadsheet, Upload, Sliders, Menu, X
 } from 'lucide-react';
 import {
   createUserWithEmailAndPassword,
@@ -15,19 +15,27 @@ import {
   signOut,
   type User
 } from 'firebase/auth';
-import { AcademicDB, AvailCode, ClassSession, Weekday } from '@/lib/types';
+import { AcademicDB, AvailCode, ClassSession, Course, Holiday, SetupConfig, Weekday } from '@/lib/types';
 import { exportToCSV, exportToJSON, getMonthLabel, validateDatabase } from '@/lib/engine';
+import { exportAcademicWorkbookXlsx, exportSingleSheetXlsx, type ExcelImportPreview } from '@/lib/excelSync';
 import { auth, googleProvider } from '@/lib/firebase';
 import {
   appendAuditLogToCloud,
+  applyBatchSessionEditsToCloud,
   applyCloudStateToDb,
   type CloudSnapshotState,
+  publishWorkbookSyncMeta,
   saveAvailabilityToCloud,
+  saveCoursesToCloud,
   saveDistributionToCloud,
+  saveHolidaysToCloud,
   saveSessionEditToCloud,
+  saveSetupToCloud,
   saveShortCoursesToCloud,
   subscribeToCloudAcademicState
 } from '@/lib/firestoreSync';
+import ExcelImportModal from '@/components/ExcelImportModal';
+import SetupCoursesTab from '@/components/SetupCoursesTab';
 
 type TabKey =
   | 'dashboard'
@@ -38,6 +46,7 @@ type TabKey =
   | 'teachers'
   | 'toc'
   | 'short'
+  | 'setup'
   | 'conflicts'
   | 'guide';
 
@@ -66,6 +75,15 @@ export default function AcademicApp({
   const [baseDb] = useState<AcademicDB>(initialDb);
   const [db, setDb] = useState<AcademicDB>(initialDb);
   const [tab, setTab] = useState<TabKey>('dashboard');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [exportingExcel, setExportingExcel] = useState(false);
+  const [toastMsg, setToastMsg] = useState('');
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(prev => (prev === msg ? '' : prev)), 5000);
+  };
 
   // Firebase Auth & Real-Time Firestore State
   const [user, setUser] = useState<User | null>(null);
@@ -388,20 +406,134 @@ export default function AcademicApp({
     });
     if (nextShort) {
       saveShortCoursesToCloud(nextShort, activeUser).catch(err => setCloudMsg(`Save failed: ${err.message}`));
+      showToast('Short Course status saved to Firebase');
     }
   };
 
-  const navItems: { key: TabKey; label: string; icon: React.ReactNode }[] = [
-    { key: 'dashboard', label: 'Executive Dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
-    { key: 'daily', label: 'Daily Routine', icon: <Calendar className="w-4 h-4" /> },
-    { key: 'weekly', label: 'Weekly Routine', icon: <CalendarDays className="w-4 h-4" /> },
-    { key: 'sessions', label: 'Class Sessions (3,258)', icon: <ClipboardCheck className="w-4 h-4" /> },
-    { key: 'distribution', label: 'Class Distribution', icon: <Layers className="w-4 h-4" /> },
-    { key: 'teachers', label: 'Teachers & Availability', icon: <Users className="w-4 h-4" /> },
-    { key: 'toc', label: 'Books & TOC (893)', icon: <BookOpen className="w-4 h-4" /> },
-    { key: 'short', label: 'Rooms & Short Courses', icon: <Building2 className="w-4 h-4" /> },
-    { key: 'conflicts', label: 'Conflicts & Audit Log', icon: <AlertTriangle className="w-4 h-4" /> },
-    { key: 'guide', label: 'User Guide (বাংলা)', icon: <HelpCircle className="w-4 h-4" /> }
+  const handleSaveCourses = (nextCourses: Course[]) => {
+    const activeUser = requireSignedIn();
+    if (!activeUser) return;
+    updateDb(prev => ({ ...prev, courses: nextCourses }));
+    saveCoursesToCloud(nextCourses, activeUser)
+      .then(() => showToast('Courses updated & synced to Cloud Firestore'))
+      .catch(err => setCloudMsg(`Save failed: ${err.message}`));
+  };
+
+  const handleSaveHolidays = (nextHolidays: Holiday[]) => {
+    const activeUser = requireSignedIn();
+    if (!activeUser) return;
+    updateDb(prev => ({ ...prev, holidays: nextHolidays }));
+    saveHolidaysToCloud(nextHolidays, activeUser)
+      .then(() => showToast('Holiday database saved & synced to Cloud Firestore'))
+      .catch(err => setCloudMsg(`Save failed: ${err.message}`));
+  };
+
+  const handleSaveSetup = (nextSetup: SetupConfig) => {
+    const activeUser = requireSignedIn();
+    if (!activeUser) return;
+    updateDb(prev => ({ ...prev, setup: nextSetup }));
+    saveSetupToCloud(nextSetup, activeUser)
+      .then(() => showToast('Period timing / AM-PM setup saved to Cloud Firestore'))
+      .catch(err => setCloudMsg(`Save failed: ${err.message}`));
+  };
+
+  const handleFullExcelExport = async () => {
+    setExportingExcel(true);
+    try {
+      await exportAcademicWorkbookXlsx(db);
+      showToast('Exported formatted multi-sheet Excel workbook (.xlsx)');
+    } catch (e) {
+      setAuthError(e instanceof Error ? e.message : 'Excel export failed');
+    } finally {
+      setExportingExcel(false);
+    }
+  };
+
+  const handleApplyExcelImport = async (preview: ExcelImportPreview) => {
+    const activeUser = requireSignedIn();
+    if (!activeUser) return;
+
+    const changedMap = new Map(preview.changedSessions.map(s => [s.classId, s]));
+    updateDb(prev => {
+      const existingIds = new Set(prev.classSessions.map(s => s.classId));
+      const merged = prev.classSessions.map(s => changedMap.get(s.classId) || s);
+      for (const s of preview.changedSessions) {
+        if (!existingIds.has(s.classId)) merged.push(s);
+      }
+      return {
+        ...prev,
+        classSessions: merged,
+        availability: preview.updatedAvailability ?? prev.availability,
+        classDistribution: preview.updatedDistribution ?? prev.classDistribution,
+        shortCourseSessions: preview.updatedShortCourses ?? prev.shortCourseSessions,
+        courses: preview.updatedCourses ?? prev.courses,
+        holidays: preview.updatedHolidays ?? prev.holidays,
+        auditLog: [
+          {
+            changeId: `AUD-IMP-${Date.now()}`,
+            classId: 'EXCEL-IMPORT',
+            oldValue: 'Prior State',
+            newValue: `${preview.changedSessions.length} sessions, ${preview.summary.availabilityChanged} avail, ${preview.summary.distributionChanged} dist`,
+            changedField: 'Bulk Excel Import',
+            modifiedBy: activeUser.email || 'Web Admin',
+            modificationDate: new Date().toISOString().slice(0, 10),
+            reason: `Imported ${preview.fileName}`
+          },
+          ...prev.auditLog
+        ]
+      };
+    });
+
+    if (preview.changedSessions.length > 0) {
+      await applyBatchSessionEditsToCloud(preview.changedSessions, activeUser);
+    }
+    if (preview.updatedAvailability) {
+      await saveAvailabilityToCloud(preview.updatedAvailability, activeUser);
+    }
+    if (preview.updatedDistribution) {
+      await saveDistributionToCloud(preview.updatedDistribution, activeUser);
+    }
+    if (preview.updatedShortCourses) {
+      await saveShortCoursesToCloud(preview.updatedShortCourses, activeUser);
+    }
+    if (preview.updatedCourses) {
+      await saveCoursesToCloud(preview.updatedCourses, activeUser);
+    }
+    if (preview.updatedHolidays) {
+      await saveHolidaysToCloud(preview.updatedHolidays, activeUser);
+    }
+    await publishWorkbookSyncMeta(db.classSessions.length, activeUser, `Excel Import: ${preview.fileName}`);
+    showToast(`Imported & synced "${preview.fileName}" to Firebase Cloud!`);
+  };
+
+  const teacherStatsMap = useMemo(() => {
+    const map = new Map<string, { assigned: number; completed: number; remaining: number }>();
+    for (const t of db.teachers) {
+      map.set(t.teacherId, { assigned: 0, completed: 0, remaining: 0 });
+    }
+    for (const s of db.classSessions) {
+      if (s.classStatus === 'Cancelled') continue;
+      const cur = map.get(s.teacherId);
+      if (!cur) continue;
+      cur.assigned++;
+      if (s.classStatus === 'Completed') cur.completed++;
+      else cur.remaining++;
+    }
+    return map;
+  }, [db.teachers, db.classSessions]);
+
+  const navItems: { key: TabKey; label: string; group: string; icon: React.ReactNode }[] = [
+    { key: 'dashboard', label: 'Executive Dashboard', group: 'Core Views', icon: <LayoutDashboard className="w-4 h-4" /> },
+    { key: 'daily', label: 'Daily Routine', group: 'Core Views', icon: <Calendar className="w-4 h-4" /> },
+    { key: 'weekly', label: 'Weekly Routine', group: 'Core Views', icon: <CalendarDays className="w-4 h-4" /> },
+    { key: 'sessions', label: `Class Sessions (${db.classSessions.length.toLocaleString()})`, group: 'Operations', icon: <ClipboardCheck className="w-4 h-4" /> },
+    { key: 'distribution', label: 'Class Distribution', group: 'Curriculum', icon: <Layers className="w-4 h-4" /> },
+    { key: 'teachers', label: 'Teachers & Availability', group: 'Curriculum', icon: <Users className="w-4 h-4" /> },
+    { key: 'toc', label: `Books & TOC (${db.tocEntries.length})`, group: 'Curriculum', icon: <BookOpen className="w-4 h-4" /> },
+    { key: 'short', label: 'Rooms & Short Courses', group: 'Operations', icon: <Building2 className="w-4 h-4" /> },
+    { key: 'setup', label: 'Courses, Holidays & Setup', group: 'Operations', icon: <Sliders className="w-4 h-4" /> },
+    { key: 'conflicts', label: 'Conflicts & Audit Log', group: 'Audit & Guide', icon: <AlertTriangle className="w-4 h-4" /> },
+    { key: 'guide', label: 'User Guide (বাংলা)', group: 'Audit & Guide', icon: <HelpCircle className="w-4 h-4" /> }
   ];
 
   // Filtered TOC
@@ -435,30 +567,57 @@ export default function AcademicApp({
     });
   }, [filteredSessions, sessSearch, onlyConflicts, validation.sessionSeverity, courseMap, subjectMap, teacherMap]);
 
+  const activeTabLabel = navItems.find(n => n.key === tab)?.label || 'Executive Dashboard';
+
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-[#F4F6F9]">
-      {/* Sidebar */}
-      <aside className="w-full lg:w-64 bg-[#1B365D] text-white shrink-0 flex flex-col">
-        <div className="p-4 border-b border-white/15">
-          <div className="text-xs uppercase tracking-wider text-sky-200 font-semibold">Academic System v2.0</div>
-          <h1 className="text-base font-bold mt-1 leading-snug">৬ মাসের কোর্স রুটিন ও একাডেমিক ম্যানেজমেন্ট</h1>
-          <div className="text-[11px] text-slate-300 mt-1">01 Nov 2026 – 30 Apr 2027 (181 Days)</div>
+      {/* Mobile Top Header */}
+      <div className="lg:hidden bg-[#1B365D] text-white px-4 py-3 flex items-center justify-between no-print">
+        <div>
+          <div className="text-[10px] uppercase tracking-wider text-sky-200 font-semibold">Academic System v2.1</div>
+          <div className="font-bold text-sm truncate">৬ মাসের কোর্স রুটিন ও ম্যানেজমেন্ট</div>
         </div>
-        <nav className="p-2 flex-1 space-y-1 overflow-y-auto">
-          {navItems.map(item => (
-            <button
-              key={item.key}
-              onClick={() => setTab(item.key)}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition ${
-                tab === item.key ? 'bg-white text-[#1B365D] shadow-sm' : 'text-slate-200 hover:bg-white/10'
-              }`}
-            >
-              {item.icon}
-              <span className="truncate">{item.label}</span>
-              {item.key === 'conflicts' && validation.criticalCount > 0 && (
-                <span className="ml-auto bg-rose-500 text-white text-[10px] px-1.5 py-0.5 rounded-full">{validation.criticalCount}</span>
-              )}
-            </button>
+        <button
+          onClick={() => setMobileMenuOpen(v => !v)}
+          className="p-2 rounded-lg bg-white/10 hover:bg-white/20"
+          aria-label="Toggle Navigation"
+        >
+          {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+        </button>
+      </div>
+
+      {/* Sidebar */}
+      <aside className={`${mobileMenuOpen ? 'flex' : 'hidden'} lg:flex w-full lg:w-64 bg-[#1B365D] text-white shrink-0 flex-col no-print`}>
+        <div className="hidden lg:block p-4 border-b border-white/15">
+          <div className="text-xs uppercase tracking-wider text-sky-200 font-semibold">Academic System v2.1</div>
+          <h1 className="text-base font-bold mt-1 leading-snug">৬ মাসের কোর্স রুটিন ও একাডেমিক ম্যানেজমেন্ট</h1>
+          <div className="text-[11px] text-slate-300 mt-1">{db.setup.startDate} – {db.setup.endDate} ({db.setup.totalCalendarDays} Days)</div>
+        </div>
+        <nav className="p-2 flex-1 space-y-3 overflow-y-auto">
+          {['Core Views', 'Operations', 'Curriculum', 'Audit & Guide'].map(group => (
+            <div key={group} className="space-y-1">
+              <div className="px-3 pt-1 text-[10px] uppercase tracking-wider font-bold text-sky-300/80">{group}</div>
+              {navItems
+                .filter(item => item.group === group)
+                .map(item => (
+                  <button
+                    key={item.key}
+                    onClick={() => {
+                      setTab(item.key);
+                      setMobileMenuOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition ${
+                      tab === item.key ? 'bg-white text-[#1B365D] shadow-sm' : 'text-slate-200 hover:bg-white/10'
+                    }`}
+                  >
+                    {item.icon}
+                    <span className="truncate">{item.label}</span>
+                    {item.key === 'conflicts' && validation.criticalCount > 0 && (
+                      <span className="ml-auto bg-rose-500 text-white text-[10px] px-1.5 py-0.5 rounded-full">{validation.criticalCount}</span>
+                    )}
+                  </button>
+                ))}
+            </div>
           ))}
         </nav>
         <div className="p-3 border-t border-white/15 space-y-2.5 text-xs">
@@ -568,29 +727,67 @@ export default function AcademicApp({
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 p-4 lg:p-6 overflow-x-hidden">
-        {authError && (
-          <div className="mb-3 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs text-rose-800 no-print">
-            <span>{authError}</span>
-            <button onClick={() => setAuthError('')} className="font-bold underline shrink-0">Dismiss</button>
+      <main className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
+        {/* Sticky Top Command & Excel Sync Bar */}
+        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-4 lg:px-6 py-3 flex flex-wrap items-center justify-between gap-3 no-print">
+          <div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">6-Month Academic Management Console</div>
+            <h2 className="text-base sm:text-lg font-bold text-[#1B365D]">{activeTabLabel}</h2>
           </div>
-        )}
-        {/* Top Missing/Unverified Data Alert */}
-        <div className="mb-4 bg-amber-50 border border-amber-200 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-900 no-print">
-          <div className="flex items-start gap-2">
-            <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-            <div>
-              <span className="font-bold">Source Verification Notice:</span> 5 local <code>.docx</code> files extracted (639 chapters, 893 topics).
-              <span className="font-semibold"> Bank Job Word TOC</span> (Drive link inaccessible) and <span className="font-semibold">Updated Teacher Availability Image</span> (local folder empty) are flagged <Badge text="Unverified" /> — no data fabricated.
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <button
+              onClick={() => setImportModalOpen(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#1B365D]/30 bg-sky-50 hover:bg-sky-100 text-[#1B365D] font-semibold transition"
+            >
+              <Upload className="w-3.5 h-3.5" /> Import Excel (.xlsx)
+            </button>
+            <button
+              disabled={exportingExcel}
+              onClick={handleFullExcelExport}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold shadow-xs transition"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" /> {exportingExcel ? 'Exporting...' : 'Export Excel (.xlsx)'}
+            </button>
+            <button
+              onClick={() => window.print()}
+              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold transition"
+            >
+              <Printer className="w-3.5 h-3.5" /> Print
+            </button>
+          </div>
+        </header>
+
+        <div className="p-4 lg:p-6 space-y-4">
+          {toastMsg && (
+            <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2.5 flex items-center justify-between gap-2 text-xs text-emerald-900 font-semibold shadow-xs no-print">
+              <span className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" /> {toastMsg}
+              </span>
+              <button onClick={() => setToastMsg('')} className="underline text-emerald-700">Close</button>
+            </div>
+          )}
+          {authError && (
+            <div className="bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs text-rose-800 no-print">
+              <span>{authError}</span>
+              <button onClick={() => setAuthError('')} className="font-bold underline shrink-0">Dismiss</button>
+            </div>
+          )}
+          {/* Top Missing/Unverified Data Alert */}
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-900 no-print">
+            <div className="flex items-start gap-2">
+              <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <span className="font-bold">Source Verification Notice:</span> 5 local <code>.docx</code> files extracted (639 chapters, 893 topics).
+                <span className="font-semibold"> Bank Job Word TOC</span> (Drive link inaccessible) and <span className="font-semibold">Updated Teacher Availability Image</span> (local folder empty) are flagged <Badge text="Unverified" /> — no data fabricated.
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Badge text={user ? 'Active' : 'Pending'} />
+              <span className="font-semibold">{user ? 'Admin Edit Mode' : 'Public Read-Only'}</span>
+              <Badge text={validation.criticalCount === 0 ? 'OK' : 'Critical'} />
+              <span className="font-semibold">{validation.criticalCount} Critical / {validation.warningCount} Warn</span>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <Badge text={user ? 'Active' : 'Pending'} />
-            <span className="font-semibold">{user ? 'Admin Edit Mode' : 'Public Read-Only'}</span>
-            <Badge text={validation.criticalCount === 0 ? 'OK' : 'Critical'} />
-            <span className="font-semibold">{validation.criticalCount} Critical / {validation.warningCount} Warn</span>
-          </div>
-        </div>
 
         {/* DASHBOARD TAB */}
         {tab === 'dashboard' && (
@@ -915,6 +1112,12 @@ export default function AcademicApp({
                 >
                   <Download className="w-3.5 h-3.5" /> CSV
                 </button>
+                <button
+                  onClick={() => exportSingleSheetXlsx('class_sessions.xlsx', 'Class Sessions', searchedSessions)}
+                  className="flex items-center gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-3 py-1.5 rounded-lg text-xs font-semibold"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" /> .xlsx
+                </button>
               </div>
             </div>
             <div className="overflow-x-auto">
@@ -1109,7 +1312,7 @@ export default function AcademicApp({
             </div>
 
             <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
-              <h3 className="font-bold text-[#1B365D] text-sm mb-3">16 Unique Teachers (No Duplicates for Multi-Subject Faculty)</h3>
+              <h3 className="font-bold text-[#1B365D] text-sm mb-3">16 Unique Teachers & Live Workload (No Duplicates for Multi-Subject Faculty)</h3>
               <table className="w-full text-xs">
                 <thead>
                   <tr className="bg-slate-700 text-white">
@@ -1117,21 +1320,30 @@ export default function AcademicApp({
                     <th className="p-2 text-left">Teacher</th>
                     <th className="p-2 text-left">Group</th>
                     <th className="p-2 text-left">Subjects</th>
+                    <th className="p-2 text-center">Assigned</th>
+                    <th className="p-2 text-center">Done</th>
+                    <th className="p-2 text-center">Remaining</th>
                     <th className="p-2 text-center">Daily/Weekly Limit</th>
                     <th className="p-2 text-center">Verification</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {db.teachers.map(t => (
-                    <tr key={t.teacherId} className="border-b border-slate-100">
-                      <td className="p-2 text-center font-mono">{t.teacherId}</td>
-                      <td className="p-2 font-semibold">{t.teacherName}</td>
-                      <td className="p-2">{t.subjectGroup}</td>
-                      <td className="p-2">{t.teachingSubjects}</td>
-                      <td className="p-2 text-center">{t.dailyLimit} / {t.weeklyLimit}</td>
-                      <td className="p-2 text-center"><Badge text={t.verificationStatus} /></td>
-                    </tr>
-                  ))}
+                  {db.teachers.map(t => {
+                    const st = teacherStatsMap.get(t.teacherId) || { assigned: 0, completed: 0, remaining: 0 };
+                    return (
+                      <tr key={t.teacherId} className="border-b border-slate-100 hover:bg-slate-50">
+                        <td className="p-2 text-center font-mono">{t.teacherId}</td>
+                        <td className="p-2 font-semibold">{t.teacherName}</td>
+                        <td className="p-2">{t.subjectGroup}</td>
+                        <td className="p-2">{t.teachingSubjects}</td>
+                        <td className="p-2 text-center font-bold text-[#1B365D]">{st.assigned}</td>
+                        <td className="p-2 text-center font-semibold text-emerald-700">{st.completed}</td>
+                        <td className="p-2 text-center text-slate-600">{st.remaining}</td>
+                        <td className="p-2 text-center">{t.dailyLimit} / {t.weeklyLimit}</td>
+                        <td className="p-2 text-center"><Badge text={t.verificationStatus} /></td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -1190,6 +1402,12 @@ export default function AcademicApp({
                     className="flex items-center gap-1 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg font-semibold"
                   >
                     <Download className="w-3.5 h-3.5" /> CSV
+                  </button>
+                  <button
+                    onClick={() => exportSingleSheetXlsx('extracted_toc.xlsx', 'Table of Contents', filteredToc)}
+                    className="flex items-center gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-3 py-1.5 rounded-lg font-semibold"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" /> .xlsx
                   </button>
                 </div>
               </div>
@@ -1339,12 +1557,20 @@ export default function AcademicApp({
             <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
               <div className="flex justify-between items-center mb-3">
                 <h2 className="font-bold text-[#1B365D] text-base">Live Conflict Report ({validation.conflicts.length} Findings)</h2>
-                <button
-                  onClick={() => exportToCSV('conflict_report.csv', validation.conflicts as unknown as Record<string, unknown>[])}
-                  className="flex items-center gap-1 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg text-xs font-semibold"
-                >
-                  <Download className="w-3.5 h-3.5" /> Export Conflicts CSV
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => exportToCSV('conflict_report.csv', validation.conflicts as unknown as Record<string, unknown>[])}
+                    className="flex items-center gap-1 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg text-xs font-semibold"
+                  >
+                    <Download className="w-3.5 h-3.5" /> CSV
+                  </button>
+                  <button
+                    onClick={() => exportSingleSheetXlsx('conflict_report.xlsx', 'Conflicts', validation.conflicts)}
+                    className="flex items-center gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-3 py-1.5 rounded-lg text-xs font-semibold"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" /> .xlsx
+                  </button>
+                </div>
               </div>
               <table className="w-full text-xs">
                 <thead>
@@ -1404,6 +1630,16 @@ export default function AcademicApp({
           </div>
         )}
 
+        {/* COURSES, HOLIDAYS & SETUP TAB */}
+        {tab === 'setup' && (
+          <SetupCoursesTab
+            db={db}
+            onSaveCourses={handleSaveCourses}
+            onSaveHolidays={handleSaveHolidays}
+            onSaveSetup={handleSaveSetup}
+          />
+        )}
+
         {/* USER GUIDE TAB */}
         {tab === 'guide' && (
           <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
@@ -1411,11 +1647,11 @@ export default function AcademicApp({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs leading-relaxed">
               {[
                 ['Section A: সিস্টেম পরিচিতি', '৫টি মেইন কোর্স (BCS, Bank Job, Primary, NTRCA, ১১–২০তম গ্রেড), ২টি শর্ট কোর্স, ১৬ জন শিক্ষক, ৭টি রুম, ৪৪টি বই, ৬৩৯টি অধ্যায় ও ৮৯৩টি টপিকসহ ১৮১ দিনের (৩,২৫৮টি ক্লাস) সম্পূর্ণ রুটিন ও ট্র্যাকিং।'],
-                ['Section B: প্রাথমিক সেটআপ', 'Excel-এর 03. Setup শিটে তারিখ, ৪টি পিরিয়ড (03:00–11:00 PM/AM), এবং কোর্সভিত্তিক সময়সীমা কনফিগারযোগ্য।'],
+                ['Section B: প্রাথমিক সেটআপ', 'Courses, Holidays & Setup ট্যাবে বা Excel-এর 03. Setup শিটে তারিখ, ৪টি পিরিয়ড (03:00–11:00 PM/AM), এবং কোর্সভিত্তিক সময়সীমা কনফিগারযোগ্য।'],
                 ['Section C: বই ও সূচিপত্র', '৫টি Word ফাইল থেকে সম্পূর্ণ সূচিপত্র কোনো ডুপ্লিকেট বা অধ্যায় বাদ না দিয়ে Books & TOC মডিউলে সংরক্ষিত।'],
                 ['Section D: ক্লাস বণ্টন', 'Class Distribution-এ Approved Classes পরিবর্তন করলে SUM(Approved) = 724 / 362 যাচাই করে।'],
-                ['Section E & F: রুটিন ও ম্যানুয়াল এডিটিং', 'কনস্ট্রেইন্ট ইঞ্জিন ডাবল-বুকিং ও সময়সীমা রক্ষা করে। যেকোনো ক্লাস এডিট করলে সাথে সাথে কনফ্লিক্ট ও Audit Log আপডেট হয়।'],
-                ['Section G–L: দৈনিক অপারেশন ও সিঙ্ক', 'এই ওয়েব অ্যাপ এবং Complete_Academic_Management_System.xlsx একই data/academic_db.json স্কিমা ব্যবহার করে।']
+                ['Section E & F: রুটিন ও Excel Import/Export', 'উপরের বার থেকে সম্পূর্ণ ফরম্যাটেড .xlsx ডাউনলোড করুন বা Excel-এ এডিট করে Import Excel (.xlsx) দিয়ে সরাসরি Web ও Firebase-এ সিঙ্ক করুন।'],
+                ['Section G–L: দৈনিক অপারেশন ও সিঙ্ক', 'এই ওয়েব অ্যাপ এবং Complete_Academic_Management_System.xlsx একই data/academic_db.json স্কিমা ও Cloud Firestore ব্যবহার করে।']
               ].map(([t, body]) => (
                 <div key={t} className="p-3.5 rounded-lg border border-slate-200 bg-slate-50">
                   <div className="font-bold text-[#1B365D] mb-1">{t}</div>
@@ -1425,7 +1661,17 @@ export default function AcademicApp({
             </div>
           </div>
         )}
+        </div>
       </main>
+
+      {importModalOpen && (
+        <ExcelImportModal
+          db={db}
+          isSignedIn={Boolean(user)}
+          onClose={() => setImportModalOpen(false)}
+          onApply={handleApplyExcelImport}
+        />
+      )}
     </div>
   );
 }

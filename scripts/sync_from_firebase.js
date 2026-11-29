@@ -96,6 +96,12 @@ async function main() {
       });
     } else if (ov.id === 'short_courses' && Array.isArray(ov.data.sessions)) {
       db.shortCourseSessions = ov.data.sessions;
+    } else if (ov.id === 'courses' && Array.isArray(ov.data.courses)) {
+      db.courses = ov.data.courses;
+    } else if (ov.id === 'holidays' && Array.isArray(ov.data.holidays)) {
+      db.holidays = ov.data.holidays;
+    } else if (ov.id === 'setup' && ov.data.setup) {
+      db.setup = ov.data.setup;
     }
   }
 

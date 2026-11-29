@@ -2,7 +2,8 @@ import {
   collection,
   doc,
   onSnapshot,
-  setDoc
+  setDoc,
+  writeBatch
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import { firestoreDb } from './firebase';
@@ -11,6 +12,9 @@ import {
   AuditEntry,
   ClassDistribution,
   ClassSession,
+  Course,
+  Holiday,
+  SetupConfig,
   ShortCourseSession,
   TeacherAvailability
 } from './types';
@@ -47,12 +51,16 @@ export interface CloudSnapshotState {
   availabilityByTeacherId: Record<string, TeacherAvailability>;
   distributionById: Record<string, Pick<ClassDistribution, 'approvedClasses' | 'approvalStatus'>>;
   shortCourseSessions: ShortCourseSession[] | null;
+  courses: Course[] | null;
+  holidays: Holiday[] | null;
+  setup: SetupConfig | null;
   auditLogs: AuditEntry[];
   syncMeta: CloudSyncMeta | null;
 }
 
 export function applyCloudStateToDb(baseDb: AcademicDB, cloud: CloudSnapshotState): AcademicDB {
-  const classSessions = baseDb.classSessions.map(s => {
+  const existingIds = new Set(baseDb.classSessions.map(s => s.classId));
+  const mergedSessions = baseDb.classSessions.map(s => {
     const edit = cloud.sessionEdits[s.classId];
     if (!edit) return s;
     return {
@@ -70,6 +78,38 @@ export function applyCloudStateToDb(baseDb: AcademicDB, cloud: CloudSnapshotStat
       lastModifiedDate: edit.lastModifiedDate
     };
   });
+
+  // Also include newly imported/added sessions from Firestore if not in baseline
+  for (const [id, ed] of Object.entries(cloud.sessionEdits)) {
+    if (!existingIds.has(id)) {
+      mergedSessions.push({
+        classId: ed.classId,
+        courseId: 'C01',
+        subjectId: 'SUB-01',
+        teacherId: ed.teacherId,
+        bookId: 'BK-009',
+        chapterId: 'CHP-0076',
+        topicId: 'TPC-0105',
+        originalDate: ed.scheduledDate,
+        scheduledDate: ed.scheduledDate,
+        periodId: ed.periodId,
+        startTime: ed.startTime,
+        endTime: ed.endTime,
+        duration: baseDb.setup.classDurationMinutes || 120,
+        roomId: ed.roomId,
+        classType: 'Make-up',
+        sessionNumber: mergedSessions.length + 1,
+        originalRoutineId: '',
+        modificationReference: 'Cloud Added',
+        classStatus: ed.classStatus,
+        completionDate: ed.completionDate,
+        actualDuration: ed.actualDuration,
+        remarks: ed.remarks,
+        createdDate: ed.lastModifiedDate,
+        lastModifiedDate: ed.lastModifiedDate
+      });
+    }
+  }
 
   const availability = baseDb.availability.map(av => {
     const ov = cloud.availabilityByTeacherId[av.teacherId];
@@ -94,13 +134,16 @@ export function applyCloudStateToDb(baseDb: AcademicDB, cloud: CloudSnapshotStat
   for (const log of baseDb.auditLog) {
     if (!mergedAuditMap.has(log.changeId)) mergedAuditMap.set(log.changeId, log);
   }
-  const auditLog = Array.from(mergedAuditMap.values()).sort((a, b) =>
-    b.modificationDate.localeCompare(a.modificationDate) || b.changeId.localeCompare(a.changeId)
+  const auditLog = Array.from(mergedAuditMap.values()).sort(
+    (a, b) => b.modificationDate.localeCompare(a.modificationDate) || b.changeId.localeCompare(a.changeId)
   );
 
   return {
     ...baseDb,
-    classSessions,
+    setup: cloud.setup ?? baseDb.setup,
+    courses: cloud.courses ?? baseDb.courses,
+    holidays: cloud.holidays ?? baseDb.holidays,
+    classSessions: mergedSessions,
     availability,
     classDistribution,
     shortCourseSessions: cloud.shortCourseSessions ?? baseDb.shortCourseSessions,
@@ -117,6 +160,9 @@ export function subscribeToCloudAcademicState(
     availabilityByTeacherId: {},
     distributionById: {},
     shortCourseSessions: null,
+    courses: null,
+    holidays: null,
+    setup: null,
     auditLogs: [],
     syncMeta: null
   };
@@ -147,6 +193,12 @@ export function subscribeToCloudAcademicState(
           current.distributionById = data.byDistId;
         } else if (d.id === 'short_courses' && Array.isArray(data.sessions)) {
           current.shortCourseSessions = data.sessions;
+        } else if (d.id === 'courses' && Array.isArray(data.courses)) {
+          current.courses = data.courses;
+        } else if (d.id === 'holidays' && Array.isArray(data.holidays)) {
+          current.holidays = data.holidays;
+        } else if (d.id === 'setup' && data.setup) {
+          current.setup = data.setup as SetupConfig;
         }
       });
       emit();
@@ -196,8 +248,8 @@ export function subscribeToCloudAcademicState(
   };
 }
 
-export async function saveSessionEditToCloud(session: ClassSession, user: User) {
-  const payload: SessionEditPayload = {
+function buildSessionPayload(session: ClassSession, user: User): SessionEditPayload {
+  return {
     classId: session.classId,
     classStatus: session.classStatus,
     teacherId: session.teacherId,
@@ -214,7 +266,21 @@ export async function saveSessionEditToCloud(session: ClassSession, user: User) 
     updatedByEmail: user.email || '',
     updatedAt: new Date().toISOString()
   };
-  await setDoc(doc(firestoreDb, 'session_edits', session.classId), payload);
+}
+
+export async function saveSessionEditToCloud(session: ClassSession, user: User) {
+  await setDoc(doc(firestoreDb, 'session_edits', session.classId), buildSessionPayload(session, user));
+}
+
+export async function applyBatchSessionEditsToCloud(sessions: ClassSession[], user: User) {
+  const CHUNK = 400;
+  for (let i = 0; i < sessions.length; i += CHUNK) {
+    const batch = writeBatch(firestoreDb);
+    for (const s of sessions.slice(i, i + CHUNK)) {
+      batch.set(doc(firestoreDb, 'session_edits', s.classId), buildSessionPayload(s, user));
+    }
+    await batch.commit();
+  }
 }
 
 export async function saveAvailabilityToCloud(availability: TeacherAvailability[], user: User) {
@@ -253,6 +319,33 @@ export async function saveShortCoursesToCloud(sessions: ShortCourseSession[], us
   });
 }
 
+export async function saveCoursesToCloud(courses: Course[], user: User) {
+  await setDoc(doc(firestoreDb, 'academic_overrides', 'courses'), {
+    courses,
+    updatedByUid: user.uid,
+    updatedByEmail: user.email || '',
+    updatedAt: new Date().toISOString()
+  });
+}
+
+export async function saveHolidaysToCloud(holidays: Holiday[], user: User) {
+  await setDoc(doc(firestoreDb, 'academic_overrides', 'holidays'), {
+    holidays,
+    updatedByUid: user.uid,
+    updatedByEmail: user.email || '',
+    updatedAt: new Date().toISOString()
+  });
+}
+
+export async function saveSetupToCloud(setup: SetupConfig, user: User) {
+  await setDoc(doc(firestoreDb, 'academic_overrides', 'setup'), {
+    setup,
+    updatedByUid: user.uid,
+    updatedByEmail: user.email || '',
+    updatedAt: new Date().toISOString()
+  });
+}
+
 export async function appendAuditLogToCloud(entry: AuditEntry, user: User) {
   await setDoc(doc(firestoreDb, 'audit_logs', entry.changeId), {
     changeId: entry.changeId,
@@ -268,13 +361,13 @@ export async function appendAuditLogToCloud(entry: AuditEntry, user: User) {
   });
 }
 
-export async function publishWorkbookSyncMeta(totalSessions: number, user: User) {
+export async function publishWorkbookSyncMeta(totalSessions: number, user: User, note = 'Synced via Web Console') {
   await setDoc(doc(firestoreDb, 'sync_meta', 'workbook_sync'), {
-    version: '2.0.0',
+    version: '2.1.0',
     lastSyncedAt: new Date().toISOString(),
     lastSyncedByUid: user.uid,
     lastSyncedByEmail: user.email || '',
     totalSessions,
-    note: 'Synced between Excel 2021 workbook and Web Console'
+    note
   });
 }

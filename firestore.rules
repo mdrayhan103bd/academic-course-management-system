@@ -16,11 +16,14 @@ rules_version = '2';
 //     institutional/non-sensitive emails or empty strings should be stored.
 //
 // Collection: academic_overrides
-// Document ID: 'availability' | 'distribution' | 'short_courses'
+// Document ID: 'availability' | 'distribution' | 'short_courses' | 'courses' | 'holidays' | 'setup'
 // Fields:
 //   - byTeacherId: map (required for 'availability', max 200 entries)
 //   - byDistId: map (required for 'distribution', max 500 entries)
 //   - sessions: list (required for 'short_courses', max 200 items)
+//   - courses: list (required for 'courses', max 50 items)
+//   - holidays: list (required for 'holidays', max 200 items)
+//   - setup: map (required for 'setup', allowed keys: startDate, endDate, totalCalendarDays, weeklyClassDays, classDurationMinutes, timeMode, unverifiedAvailabilityMode, periods)
 //   - updatedAt: timestamp | string (required, string 1..64 chars)
 //   - updatedByUid: string (required, 1..128 chars, == request.auth.uid)
 //   - updatedByEmail: string (required, 0..254 chars, valid email or empty)
@@ -164,6 +167,22 @@ service cloud.firestore {
              isValidActorEmail(data.updatedByEmail);
     }
 
+    function isValidSetupConfig(setup) {
+      return setup is map &&
+             setup.keys().hasOnly([
+               'startDate', 'endDate', 'totalCalendarDays', 'weeklyClassDays',
+               'classDurationMinutes', 'timeMode', 'unverifiedAvailabilityMode', 'periods'
+             ]) &&
+             (!('startDate' in setup) || (setup.startDate is string && setup.startDate.size() <= 32)) &&
+             (!('endDate' in setup) || (setup.endDate is string && setup.endDate.size() <= 32)) &&
+             (!('totalCalendarDays' in setup) || (setup.totalCalendarDays is int && setup.totalCalendarDays >= 0 && setup.totalCalendarDays <= 3660)) &&
+             (!('weeklyClassDays' in setup) || (setup.weeklyClassDays is int && setup.weeklyClassDays >= 0 && setup.weeklyClassDays <= 7)) &&
+             (!('classDurationMinutes' in setup) || (setup.classDurationMinutes is int && setup.classDurationMinutes >= 0 && setup.classDurationMinutes <= 1440)) &&
+             (!('timeMode' in setup) || (setup.timeMode is string && setup.timeMode in ['AM', 'PM'])) &&
+             (!('unverifiedAvailabilityMode' in setup) || (setup.unverifiedAvailabilityMode is string && setup.unverifiedAvailabilityMode.size() <= 100)) &&
+             (!('periods' in setup) || (setup.periods is list && setup.periods.size() <= 24));
+    }
+
     function isValidAcademicOverride(docId, data) {
       return (docId == 'availability' &&
               hasOnlyAllowedFields(['byTeacherId', 'updatedAt', 'updatedByUid', 'updatedByEmail']) &&
@@ -182,7 +201,24 @@ service cloud.firestore {
               hasRequiredFields(['sessions', 'updatedAt', 'updatedByUid', 'updatedByEmail']) &&
               isValidOverrideMeta(data) &&
               data.sessions is list &&
-              data.sessions.size() <= 200);
+              data.sessions.size() <= 200) ||
+             (docId == 'courses' &&
+              hasOnlyAllowedFields(['courses', 'updatedAt', 'updatedByUid', 'updatedByEmail']) &&
+              hasRequiredFields(['courses', 'updatedAt', 'updatedByUid', 'updatedByEmail']) &&
+              isValidOverrideMeta(data) &&
+              data.courses is list &&
+              data.courses.size() <= 50) ||
+             (docId == 'holidays' &&
+              hasOnlyAllowedFields(['holidays', 'updatedAt', 'updatedByUid', 'updatedByEmail']) &&
+              hasRequiredFields(['holidays', 'updatedAt', 'updatedByUid', 'updatedByEmail']) &&
+              isValidOverrideMeta(data) &&
+              data.holidays is list &&
+              data.holidays.size() <= 200) ||
+             (docId == 'setup' &&
+              hasOnlyAllowedFields(['setup', 'updatedAt', 'updatedByUid', 'updatedByEmail']) &&
+              hasRequiredFields(['setup', 'updatedAt', 'updatedByUid', 'updatedByEmail']) &&
+              isValidOverrideMeta(data) &&
+              isValidSetupConfig(data.setup));
     }
 
     function isValidSessionEdit(classId, data) {
@@ -263,7 +299,7 @@ service cloud.firestore {
     // Collection Rules
     // ===============================================================
 
-    // Shared academic overrides (availability, distribution, short_courses)
+    // Shared academic overrides (availability, distribution, short_courses, courses, holidays, setup)
     match /academic_overrides/{docId} {
       allow read: if true;
       allow create, update: if isSignedIn() && isValidAcademicOverride(docId, request.resource.data);
