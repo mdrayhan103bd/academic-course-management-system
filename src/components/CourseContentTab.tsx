@@ -1089,7 +1089,7 @@ export default function CourseContentTab({
 
                   {/* Chapter Accordion List */}
                   {filteredChaptersWithTopics.length === 0 ? (
-                    <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center space-y-3">
+                    <div className="bg-white rounded-2xl border border-dashed border-slate-300 px-6 py-10 text-center space-y-4">
                       <div className="text-sm font-bold text-[#1B365D]">
                         {bookChapters.length === 0
                           ? `এই বইটিতে ("${activeBook.bookName}") এখনো কোনো অধ্যায় বা টপিক যোগ করা হয়নি।`
@@ -1101,12 +1101,14 @@ export default function CourseContentTab({
                           : 'ফিল্টার রিসেট করুন অথবা অন্য শিক্ষক/সার্চ কীওয়ার্ড চেষ্টা করুন।'}
                       </p>
                       {bookChapters.length === 0 && (
-                        <button
-                          onClick={() => setShowAddChapter(true)}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1B365D] text-white text-xs font-bold"
-                        >
-                          <FolderPlus className="w-4 h-4" /> + Add First Chapter / Lecture
-                        </button>
+                        <div className="pt-1">
+                          <button
+                            onClick={() => setShowAddChapter(true)}
+                            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#1B365D] hover:bg-[#0F2342] text-white text-xs font-bold shadow-sm transition"
+                          >
+                            <FolderPlus className="w-4 h-4" /> + Add First Chapter / Lecture
+                          </button>
+                        </div>
                       )}
                     </div>
                   ) : (
