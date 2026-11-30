@@ -185,7 +185,7 @@ export default function DashboardTab({
             {[...new Set(db.subjects.map(s => s.subjectName))].map(sn => <option key={sn} value={sn}>{sn}</option>)}
           </select>
           <select value={fTeacher} onChange={e => setFTeacher(e.target.value)} className="border border-slate-200 rounded-xl px-2.5 py-2 bg-slate-50 font-medium">
-            <option value="All">Teacher: All (16)</option>
+            <option value="All">Teacher: All ({db.teachers.length})</option>
             {db.teachers.map(t => <option key={t.teacherId} value={t.teacherName}>{t.teacherName}</option>)}
           </select>
           <select value={fMonth} onChange={e => setFMonth(e.target.value)} className="border border-slate-200 rounded-xl px-2.5 py-2 bg-slate-50 font-medium">

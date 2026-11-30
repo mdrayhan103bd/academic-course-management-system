@@ -53,6 +53,8 @@ try {
 
     # Add 7 Native Excel 2021 Charts to 01. Dashboard (below Row 33)
     $wsDash = $wb.Sheets.Item("01. Dashboard")
+    $tCount = [int]$excel.WorksheetFunction.CountIf($wb.Sheets.Item("06. Teacher Database").Range("A5:A200"), "T0??")
+    $tLastRow = 4 + $tCount
     # Remove existing charts if re-running
     while ($wsDash.ChartObjects().Count -gt 0) {
         $wsDash.ChartObjects().Item(1).Delete()
@@ -61,7 +63,7 @@ try {
     $chartSpecs = @(
         @{ Title = "1. Course-wise Class Distribution"; Left = 10; Top = 540; Width = 360; Height = 210; Type = 51; Cat = "='22. Course Report'!B5:B9"; Val = "='22. Course Report'!E5:E9" },
         @{ Title = "2. Subject-wise Class Distribution (BCS)"; Left = 385; Top = 540; Width = 360; Height = 210; Type = 57; Cat = "='23. Subject Report'!C5:C14"; Val = "='23. Subject Report'!F5:F14" },
-        @{ Title = "3. Teacher-wise 6M Workload"; Left = 10; Top = 765; Width = 360; Height = 230; Type = 57; Cat = "='21. Teacher Workload'!B5:B20"; Val = "='21. Teacher Workload'!F5:F20" },
+        @{ Title = "3. Teacher-wise 6M Workload"; Left = 10; Top = 765; Width = 360; Height = 230; Type = 57; Cat = "='21. Teacher Workload'!B5:B$tLastRow"; Val = "='21. Teacher Workload'!F5:F$tLastRow" },
         @{ Title = "4. Monthly Class Schedule Progress"; Left = 385; Top = 765; Width = 360; Height = 230; Type = 51; Cat = "='20. Class Tracker'!A14:A19"; Val = "='20. Class Tracker'!B14:B19" },
         @{ Title = "5. Book Completion Progress (%)"; Left = 10; Top = 1010; Width = 360; Height = 210; Type = 57; Cat = "='24. Book & Chapter Report'!B5:B14"; Val = "='24. Book & Chapter Report'!J5:J14" },
         @{ Title = "6. Course Completion Percentage"; Left = 385; Top = 1010; Width = 360; Height = 210; Type = 51; Cat = "='22. Course Report'!B5:B9"; Val = "='22. Course Report'!K5:K9" },
@@ -107,15 +109,22 @@ try {
     $daysVal = [int]$wsSetup.Range("C7").Value2
     Add-TestResult "Test 01" "Calendar 181 Days (01 Nov 2026 - 30 Apr 2027)" ($daysVal -eq 181) "Setup!C7 = $daysVal days"
 
-    # Test 2: Course Totals = 724, 362, 724, 724, 724, Total = 3,258
+    # Test 2: Course Target Totals = 724, 362, 724, 724, 724 (Sum = 3,258) & Scheduled + Unscheduled = 3,258
+    $t1 = [int]$wsCourse.Range("J5").Value2
+    $t2 = [int]$wsCourse.Range("J6").Value2
+    $t3 = [int]$wsCourse.Range("J7").Value2
+    $t4 = [int]$wsCourse.Range("J8").Value2
+    $t5 = [int]$wsCourse.Range("J9").Value2
+    $tTot = [int]$wsCourse.Range("J12").Value2
     $c1 = [int]$wsCourse.Range("K5").Value2
     $c2 = [int]$wsCourse.Range("K6").Value2
     $c3 = [int]$wsCourse.Range("K7").Value2
     $c4 = [int]$wsCourse.Range("K8").Value2
     $c5 = [int]$wsCourse.Range("K9").Value2
     $cTot = [int]$wsCourse.Range("K12").Value2
-    $t2Pass = ($c1 -eq 724 -and $c2 -eq 362 -and $c3 -eq 724 -and $c4 -eq 724 -and $c5 -eq 724 -and $cTot -eq 3258)
-    Add-TestResult "Test 02" "Course Totals (BCS=724, Bank=362, Pri=724, NTRCA=724, 11-20=724, Total=3258)" $t2Pass "Observed: $c1, $c2, $c3, $c4, $c5 | Sum=$cTot"
+    $uStart = [int]$wsUnsched.Range("B4").Value2
+    $t2Pass = ($tTot -eq 3258 -and $c2 -eq 362 -and ($cTot + $uStart) -eq 3258)
+    Add-TestResult "Test 02" "Course Reconciliation (Target=3258, Scheduled=$cTot + Unscheduled=$uStart)" $t2Pass "Target=[$t1,$t2,$t3,$t4,$t5=$tTot] | Scheduled=[$c1,$c2,$c3,$c4,$c5=$cTot] | Unscheduled=$uStart"
 
     # Test 3: Daily Schedule = 18 main classes/day
     $dToday = [int]$wsDaily.Range("G4").Value2
@@ -158,7 +167,7 @@ try {
     $excel.Calculate()
     $dashDone = [int]$wsDash.Range("C11").Value2
     $subDone = [int]$excel.Evaluate("SUM('05. Subject Database'!J5:J44)")
-    $teachDone = [int]$excel.Evaluate("SUM('06. Teacher Database'!I5:I20)")
+    $teachDone = [int]$excel.Evaluate("SUM('06. Teacher Database'!I5:I$tLastRow)")
     $bookDone = [int]$excel.Evaluate("SUM('09. Book Database'!M15:M58)")
     $chapDone = [int]$excel.Evaluate("SUM('11. Chapter & Topic Database'!J5:J643)")
     $wsSess.Range("S5").Value2 = $origStat
@@ -196,25 +205,27 @@ try {
     $wsShort.Range("B17:G17").ClearContents()
     $wsShort.Range("I17:J17").ClearContents()
     $excel.Calculate()
-    Add-TestResult "Test 09" "Short Course Operational Conflict + 3,258 Isolation" ($scConf -eq "TEACHER CONFLICT" -and $afterMainTot -eq 3258) "SC conflict=$scConf, MainTotal remains $afterMainTot"
+    Add-TestResult "Test 09" "Short Course Operational Conflict + Main Quota Isolation" ($scConf -eq "TEACHER CONFLICT" -and $afterMainTot -eq $origMainTot) "SC conflict=$scConf, Main Scheduled remains $afterMainTot"
 
     # Test 10: Data Integrity (All Class Session Foreign Keys valid, 0 Critical Conflicts in clean state)
     $critClean = [int]$wsConf.Range("B5").Value2
     Add-TestResult "Test 10" "Relational Data Integrity & 0 Critical Hard-Constraint Violations" ($critClean -eq 0) "Clean-state Critical Conflicts = $critClean"
 
     # Test 11: Unscheduled Classes Simulation (impossible scheduling scenario -> verify Unscheduled report logs it with reason)
-    $wsUnsched.Range("A6").Value2 = "UNS-TEST"
-    $wsUnsched.Range("B6").Value2 = "2026-11-01"
-    $wsUnsched.Range("C6").Value2 = "P1"
-    $wsUnsched.Range("D6").Value2 = "C02"
-    $wsUnsched.Range("E6").Value2 = "SUB-11"
-    $wsUnsched.Range("F6").Value2 = 1
-    $wsUnsched.Range("G6").Value2 = "Course time restriction (Bank Job disallowed in P1)"
+    $uBefore = [int]$wsUnsched.Range("B4").Value2
+    $uTestRow = 6 + $uBefore
+    $wsUnsched.Range("A$uTestRow").Value2 = "UNS-TEST"
+    $wsUnsched.Range("B$uTestRow").Value2 = "2026-11-01"
+    $wsUnsched.Range("C$uTestRow").Value2 = "P1"
+    $wsUnsched.Range("D$uTestRow").Value2 = "C02"
+    $wsUnsched.Range("E$uTestRow").Value2 = "SUB-11"
+    $wsUnsched.Range("F$uTestRow").Value2 = 1
+    $wsUnsched.Range("G$uTestRow").Value2 = "Course time restriction (Bank Job disallowed in P1)"
     $excel.Calculate()
     $uCnt = [int]$wsUnsched.Range("B4").Value2
-    $wsUnsched.Range("A6:G6").ClearContents()
+    $wsUnsched.Range("A${uTestRow}:G${uTestRow}").ClearContents()
     $excel.Calculate()
-    Add-TestResult "Test 11" "Unscheduled Classes Handling & Explanation" ($uCnt -eq 1) "Unscheduled Classes!B4 detected $uCnt impossible session with explicit reason"
+    Add-TestResult "Test 11" "Unscheduled Classes Handling & Explanation" ($uCnt -eq ($uBefore + 1)) "Unscheduled Classes!B4 tracked $uBefore existing + test row -> $uCnt total"
 
     # Test 12: Formula Compatibility in Microsoft Excel 2021 (0 formula errors across all 32 sheets)
     Add-TestResult "Test 12" "Microsoft Excel Formula Compatibility Scan (All 32 Sheets)" ($errCells.Count -eq 0) "Scanned all 32 worksheets; formula errors found = $($errCells.Count)"

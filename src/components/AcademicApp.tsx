@@ -1116,8 +1116,13 @@ export default function AcademicApp({
             <div className="flex items-start gap-2">
               <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <div>
-                <span className="font-bold">Source Verification Notice:</span> 5 local <code>.docx</code> files extracted (639 chapters, 893 topics).
-                <span className="font-semibold"> Bank Job Word TOC</span> (Drive link inaccessible) and <span className="font-semibold">Updated Teacher Availability Image</span> (local folder empty) are flagged <Badge text="Unverified" /> — no data fabricated.
+                <span className="font-bold">Source Verification Notice:</span> 5 local <code>.docx</code> files extracted (639 chapters, 893 topics) & <b>{db.teachers.length} Teachers Verified</b> from uploaded schedule image (Strict OK Only).
+                <span className="font-semibold"> Bank Job Word TOC</span> & Fujail Sir&apos;s blank Thursday remain <Badge text="Unverified" />.
+                {db.unscheduledClasses.length > 0 && (
+                  <span className="ml-1 font-semibold text-amber-800">
+                    • {db.unscheduledClasses.length} I.A classes in Unscheduled Queue (Alamin Thu + Avro Fri/Sat = 77 OK days cap).
+                  </span>
+                )}
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -1495,7 +1500,9 @@ export default function AcademicApp({
           <div className="space-y-4">
             <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
               <h2 className="font-bold text-[#1B365D] text-base mb-1">Teacher Availability Matrix (Click cell to toggle OK / - / Unverified)</h2>
-              <p className="text-xs text-slate-500 mb-3">Teacher image missing locally; cells default to Unverified. Setting any day to "-" immediately triggers live conflict checks.</p>
+              <p className="text-xs text-slate-500 mb-3">
+                Updated from uploaded {db.teachers.length}-teacher availability image (Fujail Sir Thursday cell blank = Unverified). Setting any day to &quot;-&quot; immediately triggers live conflict checks.
+              </p>
               <table className="w-full text-xs">
                 <thead>
                   <tr className="bg-[#1B365D] text-white">
@@ -1525,7 +1532,7 @@ export default function AcademicApp({
             </div>
 
             <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
-              <h3 className="font-bold text-[#1B365D] text-sm mb-3">16 Unique Teachers & Live Workload (No Duplicates for Multi-Subject Faculty)</h3>
+              <h3 className="font-bold text-[#1B365D] text-sm mb-3">{db.teachers.length} Unique Teachers & Live Workload (No Duplicates for Multi-Subject Faculty)</h3>
               <table className="w-full text-xs">
                 <thead>
                   <tr className="bg-slate-700 text-white">
@@ -1824,6 +1831,51 @@ export default function AcademicApp({
               </table>
             </div>
 
+            {db.unscheduledClasses.length > 0 && (
+              <div className="bg-white rounded-xl border border-amber-200 p-4 shadow-sm overflow-x-auto">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div>
+                    <h3 className="font-bold text-[#1B365D] text-sm">
+                      Unscheduled Classes Report ({db.unscheduledClasses.length} Slots — Constraint-Protected)
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Hard-constraint bottlenecks logged transparently instead of violating Teacher &quot;-&quot; days or 1-teacher course-day rules.
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => exportSingleSheetXlsx('unscheduled_classes.xlsx', 'Unscheduled Classes', db.unscheduledClasses)}
+                    className="flex items-center gap-1 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 px-3 py-1.5 rounded-lg text-xs font-semibold"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" /> .xlsx
+                  </button>
+                </div>
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="bg-amber-700 text-white">
+                      <th className="p-2">ID</th>
+                      <th className="p-2">Date</th>
+                      <th className="p-2">Period</th>
+                      <th className="p-2 text-left">Course</th>
+                      <th className="p-2 text-left">Subject</th>
+                      <th className="p-2 text-left">Reason / Blocking Constraint</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {db.unscheduledClasses.slice(0, 100).map(u => (
+                      <tr key={u.unschedId} className="border-b border-slate-100">
+                        <td className="p-2 text-center font-mono">{u.unschedId}</td>
+                        <td className="p-2 text-center">{u.date}</td>
+                        <td className="p-2 text-center">{u.periodId}</td>
+                        <td className="p-2 font-semibold">{courseMap.get(u.courseId)?.courseName || u.courseId}</td>
+                        <td className="p-2">{subjectMap.get(u.subjectId)?.subjectName || u.subjectId}</td>
+                        <td className="p-2 text-slate-700">{u.reason}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
             <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
               <h3 className="font-bold text-[#1B365D] text-sm mb-3">Modification Audit Log ({db.auditLog.length} Entries)</h3>
               <table className="w-full text-xs">
@@ -1872,7 +1924,7 @@ export default function AcademicApp({
             <h2 className="font-bold text-[#1B365D] text-lg">ব্যবহারকারী নির্দেশিকা (Complete User Guide — Bangla)</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs leading-relaxed">
               {[
-                ['Section A: সিস্টেম পরিচিতি', '৫টি মেইন কোর্স (BCS, Bank Job, Primary, NTRCA, ১১–২০তম গ্রেড), ২টি শর্ট কোর্স, ১৬ জন শিক্ষক, ৫টি রুম (Room 101–105), ৪৪টি বই, ৬৩৯টি অধ্যায় ও ৮৯৩টি টপিকসহ ১৮১ দিনের (৩,২৫৮টি ক্লাস) সম্পূর্ণ রুটিন ও ট্র্যাকিং।'],
+                ['Section A: সিস্টেম পরিচিতি', `৫টি মেইন কোর্স (BCS, Bank Job, Primary, NTRCA, ১১–২০তম গ্রেড), ২টি শর্ট কোর্স, ${db.teachers.length} জন শিক্ষক (আপডেটেড প্রাপ্যতা ইমেজ থেকে ভেরিফাইড), ৫টি রুম (Room 101–105), ৪৪টি বই, ৬৩৯টি অধ্যায় ও ৮৯৩টি টপিকসহ ১৮১ দিনের সম্পূর্ণ রুটিন ও ট্র্যাকিং।`],
                 ['Section B: প্রাথমিক সেটআপ', 'Courses, Holidays & Setup ট্যাবে বা Excel-এর 03. Setup শিটে তারিখ, ৪টি পিরিয়ড (03:00–11:00 PM/AM), এবং কোর্সভিত্তিক সময়সীমা কনফিগারযোগ্য।'],
                 ['Section C: বই ও সূচিপত্র', '৫টি Word ফাইল থেকে সম্পূর্ণ সূচিপত্র কোনো ডুপ্লিকেট বা অধ্যায় বাদ না দিয়ে Books & TOC মডিউলে সংরক্ষিত।'],
                 ['Section D: ক্লাস বণ্টন', 'Class Distribution-এ Approved Classes পরিবর্তন করলে SUM(Approved) = 724 / 362 যাচাই করে।'],

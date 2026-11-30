@@ -22,6 +22,9 @@ const { SESS_MAX_ROW } = require('./build_excel_part1');
 function buildPart2(wb, db) {
   const SESS = `'19. Class Sessions'`;
   const SETUP = `'03. Setup'`;
+  const tLastRow = 4 + db.teachers.length;
+  const tTotRow = tLastRow + 1;
+  const allocLastRow = 4 + db.teacherAllocations.length;
 
   // =========================================================================
   // 14. WEEKLY ROUTINE (126 Weekly Slots + Interactive Filter Controls)
@@ -180,11 +183,11 @@ function buildPart2(wb, db) {
     ['Hard-02', 'Teacher Simultaneous Double-Booking Prevention', 'Enforced', '0 Violations'],
     ['Hard-03', 'Room Simultaneous Double-Booking Prevention', 'Enforced', '0 Violations'],
     ['Hard-04', 'Teacher Daily & Weekly Workload Limits', 'Enforced', '0 Violations'],
-    ['Hard-05', 'Teacher Weekly Availability (OK / - / Unverified)', 'Enforced (Warning Mode)', 'Pending Teacher Image'],
-    ['Hard-06', 'Course Daily Target & Subject Approved Quota', 'Enforced', '3,258 / 3,258 Matched'],
+    ['Hard-05', 'Teacher Weekly Availability (OK / - / Unverified)', 'Enforced (Strict OK Only)', 'Updated 21-Teacher Image Applied'],
+    ['Hard-06', 'Course Daily Target & Subject Approved Quota', 'Enforced', `${db.classSessions.length.toLocaleString()} Scheduled + ${db.unscheduledClasses.length} Unscheduled (I.A cap)`],
     ['Hard-07', '6-Month Date Range & Holiday Exclusion', 'Enforced', '181 Days'],
     ['Hard-08', 'Active Status & Capacity Checks (Course/Teacher/Room)', 'Enforced', 'All Active'],
-    ['Soft-01', 'Balanced Teacher Workload & Diverse Daily Subjects', 'Applied', 'Min 117 / Max 310 classes'],
+    ['Soft-01', 'Balanced Teacher Workload & Diverse Daily Subjects', 'Applied', `21 Verified Teachers (${db.teachers.length} Unique)`],
     ['Soft-02', 'Sequential Chapter & Topic Progression per Subject', 'Applied', 'Mapped to 44 Books / 639 Chapters']
   ];
   ['Rule ID', 'Constraint Description', 'Engine Mode', 'Current Result'].forEach((h, i) => { ws16.getRow(11).getCell(i + 1).value = h; });
@@ -309,7 +312,7 @@ function buildPart2(wb, db) {
       r.getCell(9).value = sample.roomId;
       r.getCell(10).value = sample.classStatus;
     }
-    r.getCell(8).value = { formula: `=IF(G${rNum}="","",IFERROR(INDEX('06. Teacher Database'!$B$5:$B$20,MATCH(G${rNum},'06. Teacher Database'!$A$5:$A$20,0)),""))` };
+    r.getCell(8).value = { formula: `=IF(G${rNum}="","",IFERROR(INDEX('06. Teacher Database'!$B$5:$B$${tLastRow},MATCH(G${rNum},'06. Teacher Database'!$A$5:$A$${tLastRow},0)),""))` };
     r.getCell(11).value = {
       formula: `=IF(OR(B${rNum}="",J${rNum}="Cancelled"),"",IF(COUNTIFS(${SESS}!$I$5:$I$${SESS_MAX_ROW},B${rNum},${SESS}!$J$5:$J$${SESS_MAX_ROW},D${rNum},${SESS}!$D$5:$D$${SESS_MAX_ROW},G${rNum},${SESS}!$S$5:$S$${SESS_MAX_ROW},"<>Cancelled")>0,"TEACHER CONFLICT",IF(COUNTIFS(${SESS}!$I$5:$I$${SESS_MAX_ROW},B${rNum},${SESS}!$J$5:$J$${SESS_MAX_ROW},D${rNum},${SESS}!$N$5:$N$${SESS_MAX_ROW},I${rNum},${SESS}!$S$5:$S$${SESS_MAX_ROW},"<>Cancelled")>0,"ROOM CONFLICT","OK")))`
     };
@@ -383,7 +386,7 @@ function buildPart2(wb, db) {
 
     r.getCell(25).value = { formula: `=IF(B${rNum}="","",IFERROR(INDEX('04. Course Database'!$B$5:$B$11,MATCH(B${rNum},'04. Course Database'!$A$5:$A$11,0)),""))` };
     r.getCell(26).value = { formula: `=IF(C${rNum}="","",IFERROR(INDEX('05. Subject Database'!$C$5:$C$44,MATCH(C${rNum},'05. Subject Database'!$A$5:$A$44,0)),""))` };
-    r.getCell(27).value = { formula: `=IF(D${rNum}="","",IFERROR(INDEX('06. Teacher Database'!$B$5:$B$20,MATCH(D${rNum},'06. Teacher Database'!$A$5:$A$20,0)),""))` };
+    r.getCell(27).value = { formula: `=IF(D${rNum}="","",IFERROR(INDEX('06. Teacher Database'!$B$5:$B$${tLastRow},MATCH(D${rNum},'06. Teacher Database'!$A$5:$A$${tLastRow},0)),""))` };
     r.getCell(28).value = { formula: `=IF(N${rNum}="","",IFERROR(INDEX('13. Room Database'!$B$5:$B$11,MATCH(N${rNum},'13. Room Database'!$A$5:$A$11,0)),""))` };
     r.getCell(29).value = { formula: `=IF(I${rNum}="","",TEXT(I${rNum},"dddd"))` };
     r.getCell(30).value = { formula: `=IF(I${rNum}="","",TEXT(I${rNum},"mmm yyyy"))` };
@@ -391,16 +394,16 @@ function buildPart2(wb, db) {
     r.getCell(32).value = { formula: `=IF(I${rNum}="","",INT((I${rNum}-${SETUP}!$C$5)/7)+1)` };
 
     // Fast, modular validation helper columns (AI=35 Avail, AJ=36 TimeOK, AK=37 HardReason) -> AG=33 Status, AH=34 Detail
-    r.getCell(35).value = { formula: `=IF(A${rNum}="","",IFERROR(INDEX('08. Teacher Availability'!$C$5:$I$20,MATCH(D${rNum},'08. Teacher Availability'!$A$5:$A$20,0),MATCH(AC${rNum},'08. Teacher Availability'!$C$4:$I$4,0)),"Unverified"))` };
+    r.getCell(35).value = { formula: `=IF(A${rNum}="","",IFERROR(INDEX('08. Teacher Availability'!$C$5:$I$${tLastRow},MATCH(D${rNum},'08. Teacher Availability'!$A$5:$A$${tLastRow},0),MATCH(AC${rNum},'08. Teacher Availability'!$C$4:$I$4,0)),"Unverified"))` };
     r.getCell(36).value = { formula: `=IF(A${rNum}="","",IFERROR(INDEX(${SETUP}!$C$21:$G$24,MATCH(J${rNum},${SETUP}!$A$21:$A$24,0),MATCH(Y${rNum},${SETUP}!$C$20:$G$20,0)),"Yes"))` };
     r.getCell(37).value = {
       formula: `=IF(OR(A${rNum}="",S${rNum}="Cancelled"),"",IF(OR(B${rNum}="",C${rNum}="",D${rNum}="",N${rNum}="",I${rNum}="",J${rNum}=""),"Missing required ID/Date/Period",IF(COUNTIFS($I$5:$I$${SESS_MAX_ROW},I${rNum},$J$5:$J$${SESS_MAX_ROW},J${rNum},$D$5:$D$${SESS_MAX_ROW},D${rNum},$S$5:$S$${SESS_MAX_ROW},"<>Cancelled")>1,"Teacher double-booked",IF(COUNTIFS($I$5:$I$${SESS_MAX_ROW},I${rNum},$J$5:$J$${SESS_MAX_ROW},J${rNum},$N$5:$N$${SESS_MAX_ROW},N${rNum},$S$5:$S$${SESS_MAX_ROW},"<>Cancelled")>1,"Room double-booked",IF(AJ${rNum}="No","Unauthorized course period",IF(AI${rNum}="-","Teacher unavailable on weekday",""))))))`
     };
     r.getCell(38).value = {
-      formula: `=IF(OR(A${rNum}="",S${rNum}="Cancelled",AK${rNum}<>""),"",IF(COUNTIFS($I$5:$I$${SESS_MAX_ROW},I${rNum},$D$5:$D$${SESS_MAX_ROW},D${rNum},$S$5:$S$${SESS_MAX_ROW},"<>Cancelled")>IFERROR(INDEX('06. Teacher Database'!$F$5:$F$20,MATCH(D${rNum},'06. Teacher Database'!$A$5:$A$20,0)),99),"Daily teacher limit exceeded",IF(COUNTIFS($AF$5:$AF$${SESS_MAX_ROW},AF${rNum},$D$5:$D$${SESS_MAX_ROW},D${rNum},$S$5:$S$${SESS_MAX_ROW},"<>Cancelled")>IFERROR(INDEX('06. Teacher Database'!$G$5:$G$20,MATCH(D${rNum},'06. Teacher Database'!$A$5:$A$20,0)),99),"Weekly teacher limit exceeded",IF(OR(I${rNum}<${SETUP}!$C$5,I${rNum}>${SETUP}!$C$6),"Date outside course range",IF(COUNTIFS('29. Holiday Database'!$B$5:$B$50,I${rNum},'29. Holiday Database'!$E$5:$E$50,"Active")>0,"Scheduled on active holiday",IF(COUNTIFS($I$5:$I$${SESS_MAX_ROW},I${rNum},$J$5:$J$${SESS_MAX_ROW},J${rNum},$B$5:$B$${SESS_MAX_ROW},B${rNum},$S$5:$S$${SESS_MAX_ROW},"<>Cancelled")>1,"Duplicate course slot",""))))))`
+      formula: `=IF(OR(A${rNum}="",S${rNum}="Cancelled",AK${rNum}<>""),"",IF(COUNTIFS($I$5:$I$${SESS_MAX_ROW},I${rNum},$D$5:$D$${SESS_MAX_ROW},D${rNum},$S$5:$S$${SESS_MAX_ROW},"<>Cancelled")>IFERROR(INDEX('06. Teacher Database'!$F$5:$F$${tLastRow},MATCH(D${rNum},'06. Teacher Database'!$A$5:$A$${tLastRow},0)),99),"Daily teacher limit exceeded",IF(COUNTIFS($AF$5:$AF$${SESS_MAX_ROW},AF${rNum},$D$5:$D$${SESS_MAX_ROW},D${rNum},$S$5:$S$${SESS_MAX_ROW},"<>Cancelled")>IFERROR(INDEX('06. Teacher Database'!$G$5:$G$${tLastRow},MATCH(D${rNum},'06. Teacher Database'!$A$5:$A$${tLastRow},0)),99),"Weekly teacher limit exceeded",IF(OR(I${rNum}<${SETUP}!$C$5,I${rNum}>${SETUP}!$C$6),"Date outside course range",IF(COUNTIFS('29. Holiday Database'!$B$5:$B$50,I${rNum},'29. Holiday Database'!$E$5:$E$50,"Active")>0,"Scheduled on active holiday",IF(COUNTIFS($I$5:$I$${SESS_MAX_ROW},I${rNum},$J$5:$J$${SESS_MAX_ROW},J${rNum},$B$5:$B$${SESS_MAX_ROW},B${rNum},$S$5:$S$${SESS_MAX_ROW},"<>Cancelled")>1,"Duplicate course slot",""))))))`
     };
     r.getCell(39).value = {
-      formula: `=IF(OR(A${rNum}="",S${rNum}="Cancelled",AK${rNum}<>"",AL${rNum}<>""),"",IF(IFERROR(INDEX('06. Teacher Database'!$M$5:$M$20,MATCH(D${rNum},'06. Teacher Database'!$A$5:$A$20,0)),"")="Inactive","Inactive teacher",IF(IFERROR(INDEX('13. Room Database'!$G$5:$G$11,MATCH(N${rNum},'13. Room Database'!$A$5:$A$11,0)),"")="Inactive","Inactive room",IF(COUNTIFS('07. Teacher Allocation'!$B$5:$B$120,D${rNum},'07. Teacher Allocation'!$F$5:$F$120,C${rNum})=0,"Unqualified teacher-subject",IF(AND(AI${rNum}="Unverified",${SETUP}!$C$11="Strict OK Only"),"Strict Availability Unverified","")))))`
+      formula: `=IF(OR(A${rNum}="",S${rNum}="Cancelled",AK${rNum}<>"",AL${rNum}<>""),"",IF(IFERROR(INDEX('06. Teacher Database'!$M$5:$M$${tLastRow},MATCH(D${rNum},'06. Teacher Database'!$A$5:$A$${tLastRow},0)),"")="Inactive","Inactive teacher",IF(IFERROR(INDEX('13. Room Database'!$G$5:$G$11,MATCH(N${rNum},'13. Room Database'!$A$5:$A$11,0)),"")="Inactive","Inactive room",IF(COUNTIFS('07. Teacher Allocation'!$B$5:$B$${allocLastRow},D${rNum},'07. Teacher Allocation'!$F$5:$F$${allocLastRow},C${rNum})=0,"Unqualified teacher-subject",IF(AND(AI${rNum}="Unverified",${SETUP}!$C$11="Strict OK Only"),"Strict Availability Unverified","")))))`
     };
 
     r.getCell(33).value = {
@@ -531,7 +534,7 @@ function buildPart2(wb, db) {
   // 21. TEACHER WORKLOAD
   // =========================================================================
   const ws21 = wb.addWorksheet('21. Teacher Workload', { properties: { tabColor: { argb: COLORS.NAVY } } });
-  addBanner(ws21, '21. TEACHER-WISE WORKLOAD & PERFORMANCE REPORT (শিক্ষকভিত্তিক কাজের চাপ রিপোর্ট)', 'Live Daily, Weekly, Monthly, 6-Month & Course-wise Breakdown for all 16 Teachers', 14);
+  addBanner(ws21, '21. TEACHER-WISE WORKLOAD & PERFORMANCE REPORT (শিক্ষকভিত্তিক কাজের চাপ রিপোর্ট)', `Live Daily, Weekly, Monthly, 6-Month & Course-wise Breakdown for all ${db.teachers.length} Teachers`, 14);
   setColWidths(ws21, [11, 22, 16, 11, 11, 12, 11, 11, 11, 12, 11, 11, 11, 12]);
 
   const c21Hdrs = ['Teacher ID', 'Teacher Name', 'Subject Group', 'Avg Daily', 'Weekly Avg', '6M Assigned', 'Completed', 'Cancelled', 'Remaining', 'Workload %', 'BCS', 'Bank Job', 'Primary', 'NTRCA / 11-20'];
@@ -551,7 +554,7 @@ function buildPart2(wb, db) {
     r.getCell(7).value = { formula: `='06. Teacher Database'!I${rNum}` };
     r.getCell(8).value = { formula: `=COUNTIFS(${SESS}!$D$5:$D$${SESS_MAX_ROW},A${rNum},${SESS}!$S$5:$S$${SESS_MAX_ROW},"Cancelled")` };
     r.getCell(9).value = { formula: `='06. Teacher Database'!J${rNum}` };
-    r.getCell(10).value = { formula: `=IFERROR(F${rNum}/$F$21,0)` };
+    r.getCell(10).value = { formula: `=IFERROR(F${rNum}/$F$${tTotRow},0)` };
     r.getCell(11).value = { formula: `=COUNTIFS(${SESS}!$D$5:$D$${SESS_MAX_ROW},A${rNum},${SESS}!$B$5:$B$${SESS_MAX_ROW},"C01",${SESS}!$S$5:$S$${SESS_MAX_ROW},"<>Cancelled")` };
     r.getCell(12).value = { formula: `=COUNTIFS(${SESS}!$D$5:$D$${SESS_MAX_ROW},A${rNum},${SESS}!$B$5:$B$${SESS_MAX_ROW},"C02",${SESS}!$S$5:$S$${SESS_MAX_ROW},"<>Cancelled")` };
     r.getCell(13).value = { formula: `=COUNTIFS(${SESS}!$D$5:$D$${SESS_MAX_ROW},A${rNum},${SESS}!$B$5:$B$${SESS_MAX_ROW},"C03",${SESS}!$S$5:$S$${SESS_MAX_ROW},"<>Cancelled")` };
@@ -562,12 +565,12 @@ function buildPart2(wb, db) {
       styleDataCell(r.getCell(col), { isFormula: col > 1, align: [2, 3].includes(col) ? 'left' : 'center', bold: col <= 2, numFmt: fmt, alt: idx % 2 === 1 });
     }
   });
-  const tot21 = ws21.getRow(21);
+  const tot21 = ws21.getRow(tTotRow);
   tot21.getCell(1).value = 'TOTAL';
-  tot21.getCell(2).value = '16 Teachers';
+  tot21.getCell(2).value = `${db.teachers.length} Teachers`;
   [6, 7, 8, 9, 10, 11, 12, 13, 14].forEach(c => {
     const L = colLetter(c);
-    tot21.getCell(c).value = { formula: `=SUM(${L}5:${L}20)` };
+    tot21.getCell(c).value = { formula: `=SUM(${L}5:${L}${tLastRow})` };
     tot21.getCell(c).numFmt = c === 10 ? '0.0%' : '#,##0';
     tot21.getCell(c).alignment = { vertical: 'middle', horizontal: 'center' };
   });
@@ -749,7 +752,7 @@ function buildPart2(wb, db) {
 
   const sumRows26 = [
     ['Critical Hard-Constraint Conflicts', `=COUNTIF(${SESS}!$AG$5:$AG$${SESS_MAX_ROW},"Critical")+'12. Class Distribution'!D13`, 'Critical'],
-    ['Warning Alerts (Unverified Availability / Pending TOC)', `=COUNTIF(${SESS}!$AG$5:$AG$${SESS_MAX_ROW},"Warning")+COUNTIF('05. Subject Database'!$M$5:$M$44,"Unverified")+COUNTIF('06. Teacher Database'!$L$5:$L$20,"Unverified")`, 'Warning'],
+    ['Warning Alerts (Unverified Availability / Pending TOC)', `=COUNTIF(${SESS}!$AG$5:$AG$${SESS_MAX_ROW},"Warning")+COUNTIF('05. Subject Database'!$M$5:$M$44,"Unverified")+COUNTIF('06. Teacher Database'!$L$5:$L$${tLastRow},"Unverified")`, 'Warning'],
     ['Short Course Conflicts (Teacher / Room)', `=COUNTIF('18. Short Course Management'!$K$16:$K$45,"*CONFLICT*")`, 'Critical']
   ];
   sumRows26.forEach(([lbl, f, sev], i) => {
@@ -787,7 +790,7 @@ function buildPart2(wb, db) {
     ['CNF-16', 'Invalid Teacher-Subject Allocation', `=COUNTIF(${SESS}!$AH$5:$AH$${SESS_MAX_ROW},"Unqualified teacher-subject")`, 'Critical', '07. Teacher Allocation', 'Teacher assigned to subject outside Teacher Allocation', 'Assign qualified teacher or update Sheet 07'],
     ['CNF-17', 'Inactive Teacher Assignment', `=COUNTIF(${SESS}!$AH$5:$AH$${SESS_MAX_ROW},"Inactive teacher")`, 'Critical', '06. Teacher Database', 'Inactive teacher scheduled on active session', 'Replace with Active teacher'],
     ['CNF-18', 'Inactive Room Assignment', `=COUNTIF(${SESS}!$AH$5:$AH$${SESS_MAX_ROW},"Inactive room")`, 'Critical', '13. Room Database', 'Inactive room assigned to active session', 'Replace with Active room'],
-    ['CNF-19', 'Teacher Availability Unverified', `=COUNTIF('08. Teacher Availability'!$J$5:$J$20,"Unverified")`, 'Warning', '08. Teacher Availability', 'Updated teacher availability image not yet provided', 'Upload teacher image & update OK / - in Sheet 08'],
+    ['CNF-19', 'Teacher Availability Unverified', `=COUNTIF('08. Teacher Availability'!$J$5:$J$${tLastRow},"Unverified")`, 'Warning', '08. Teacher Availability', 'Teachers with partial/blank cell in image (Fujail Sir Thursday)', 'Verify blank Thursday cell on Sheet 08 if needed'],
     ['CNF-20', 'Unverified / Pending Source Info', `=COUNTIF('05. Subject Database'!$M$5:$M$44,"Unverified")+COUNTIF('10. Table of Contents'!$O$5:$O$${4 + Math.max(db.tocEntries.length, (db.topics || []).length)},"Unverified")`, 'Warning', '05. Subject / 10. TOC', 'Pending subjects, duplicate flags & blank cells in Word TOC', 'Review Unverified Information Report & verify']
   ];
   rules20.forEach(([id, rule, f, sev, src, desc, res], idx) => {
@@ -820,7 +823,7 @@ function buildPart2(wb, db) {
 
   ws27.getRow(4).height = 22;
   ws27.getCell('A4').value = 'Total Unscheduled:';
-  ws27.getCell('B4').value = { formula: '=COUNTA(A6:A100)' };
+  ws27.getCell('B4').value = { formula: '=COUNTA(A6:A1000)' };
   styleDataCell(ws27.getCell('A4'), { bold: true });
   styleDataCell(ws27.getCell('B4'), { isFormula: true, align: 'center', bold: true, numFmt: '#,##0' });
 
@@ -977,12 +980,12 @@ function buildPart2(wb, db) {
     ['tblSubjects', 'courseId', 'STRING(10)', 'NO', 'tblCourses.courseId', 'Required', 'Parent course reference', 'C01..C05, S01..S02'],
     ['tblSubjects', 'subjectName', 'STRING(100)', 'NO', '—', 'Required', 'Subject name (duplicates permitted as separate IDs)', 'বাংলা, ইংরেজি, Pending Subject...'],
     ['tblSubjects', 'verificationStatus', 'ENUM', 'NO', '—', 'Required', 'Verification state against source docs', 'Verified | Unverified'],
-    ['tblTeachers', 'teacherId', 'STRING(10)', 'YES', '—', 'Required', 'Single unique ID per teacher regardless of subjects', 'T001..T016'],
+    ['tblTeachers', 'teacherId', 'STRING(10)', 'YES', '—', 'Required', 'Single unique ID per teacher regardless of subjects', `T001..T${String(db.teachers.length).padStart(3, '0')}`],
     ['tblTeachers', 'dailyLimit / weeklyLimit', 'INTEGER', 'NO', '—', 'Required', 'Maximum classes allowed per day / week', '1..4 / 1..28'],
-    ['tblTeacherAllocation', 'allocId', 'STRING(10)', 'YES', '—', 'Required', 'Many-to-many teacher-course-subject link', 'AL-001..AL-104'],
-    ['tblTeacherAllocation', 'teacherId', 'STRING(10)', 'NO', 'tblTeachers.teacherId', 'Required', 'Assigned teacher ID', 'T001..T016'],
+    ['tblTeacherAllocation', 'allocId', 'STRING(10)', 'YES', '—', 'Required', 'Many-to-many teacher-course-subject link', `AL-001..AL-${db.teacherAllocations.length}`],
+    ['tblTeacherAllocation', 'teacherId', 'STRING(10)', 'NO', 'tblTeachers.teacherId', 'Required', 'Assigned teacher ID', `T001..T${String(db.teachers.length).padStart(3, '0')}`],
     ['tblTeacherAllocation', 'subjectId', 'STRING(10)', 'NO', 'tblSubjects.subjectId', 'Required', 'Assigned subject ID', 'SUB-01..SUB-40'],
-    ['tblAvailability', 'availId', 'STRING(10)', 'YES', '—', 'Required', 'Weekly availability record per teacher', 'AV-01..AV-16'],
+    ['tblAvailability', 'availId', 'STRING(10)', 'YES', '—', 'Required', 'Weekly availability record per teacher', `AV-01..AV-${db.teachers.length}`],
     ['tblAvailability', 'Saturday..Friday', 'ENUM', 'NO', 'tblTeachers.teacherId', 'Required', 'Weekday availability code', 'OK | - | Unverified'],
     ['tblBooks', 'bookId', 'STRING(10)', 'YES', '—', 'Required', 'Unique book/module identifier', 'BK-001..BK-044'],
     ['tblBooks', 'sourceFileId', 'STRING(10)', 'NO', 'tblSourceFiles.fileId', 'Required', 'Originating Word (.docx) file', 'FILE-01..FILE-06'],
@@ -994,7 +997,7 @@ function buildPart2(wb, db) {
     ['tblClassSessions', 'classId', 'STRING(12)', 'YES', '—', 'Required', 'Central scheduled session primary key', 'CLS-0001..CLS-3258+'],
     ['tblClassSessions', 'courseId', 'STRING(10)', 'NO', 'tblCourses.courseId', 'Required', 'Course foreign key', 'C01..C05, S01..S02'],
     ['tblClassSessions', 'subjectId', 'STRING(10)', 'NO', 'tblSubjects.subjectId', 'Required', 'Subject foreign key', 'SUB-01..SUB-40'],
-    ['tblClassSessions', 'teacherId', 'STRING(10)', 'NO', 'tblTeachers.teacherId', 'Required', 'Teacher foreign key', 'T001..T016'],
+    ['tblClassSessions', 'teacherId', 'STRING(10)', 'NO', 'tblTeachers.teacherId', 'Required', 'Teacher foreign key', `T001..T${String(db.teachers.length).padStart(3, '0')}`],
     ['tblClassSessions', 'bookId / chapterId / topicId', 'STRING(12)', 'NO', 'tblBooks / tblChapters / tblTOC', 'Optional', 'Academic content traceability keys', 'BK-xxx / CHP-xxxx / TOP-xxxx / PENDING'],
     ['tblClassSessions', 'scheduledDate', 'DATE', 'NO', '—', 'Required', 'Active scheduled session date', '2026-11-01..2027-04-30'],
     ['tblClassSessions', 'periodId', 'STRING(4)', 'NO', 'Setup.PeriodID', 'Required', 'Daily period slot', 'P1 | P2 | P3 | P4'],

@@ -7,9 +7,9 @@
     },
     {
         "TestId":  "Test 02",
-        "Name":  "Course Totals (BCS=724, Bank=362, Pri=724, NTRCA=724, 11-20=724, Total=3258)",
+        "Name":  "Course Reconciliation (Target=3258, Scheduled=2958 + Unscheduled=300)",
         "Result":  "PASS",
-        "Detail":  "Observed: 724, 362, 724, 724, 724 | Sum=3258"
+        "Detail":  "Target=[724,362,724,724,724=3258] | Scheduled=[660,362,700,640,596=2958] | Unscheduled=300"
     },
     {
         "TestId":  "Test 03",
@@ -33,7 +33,7 @@
         "TestId":  "Test 06",
         "Name":  "Teacher Unavailable Weekday Detection (-)",
         "Result":  "PASS",
-        "Detail":  "CNF-04 detected 4 unavailable-day assignments when T002 Sunday set to \u0027-\u0027"
+        "Detail":  "CNF-04 detected 40 unavailable-day assignments when T013 Sunday set to \u0027-\u0027"
     },
     {
         "TestId":  "Test 07",
@@ -49,9 +49,9 @@
     },
     {
         "TestId":  "Test 09",
-        "Name":  "Short Course Operational Conflict + 3,258 Isolation",
+        "Name":  "Short Course Operational Conflict + Main Quota Isolation",
         "Result":  "PASS",
-        "Detail":  "SC conflict=TEACHER CONFLICT, MainTotal remains 3258"
+        "Detail":  "SC conflict=TEACHER CONFLICT, Main Scheduled remains 2958"
     },
     {
         "TestId":  "Test 10",
@@ -63,7 +63,7 @@
         "TestId":  "Test 11",
         "Name":  "Unscheduled Classes Handling \u0026 Explanation",
         "Result":  "PASS",
-        "Detail":  "Unscheduled Classes!B4 detected 1 impossible session with explicit reason"
+        "Detail":  "Unscheduled Classes!B4 tracked 300 existing + test row -\u003e 301 total"
     },
     {
         "TestId":  "Test 12",

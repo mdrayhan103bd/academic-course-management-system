@@ -43,7 +43,7 @@ function main() {
     weeklyClassDays: 7,
     classDurationMinutes: 120,
     timeMode: 'PM',
-    unverifiedAvailabilityMode: 'Allow Preliminary (Flag Warning)',
+    unverifiedAvailabilityMode: 'Strict OK Only',
     periods: [
       { periodId: 'P1', labelBn: '১ম পিরিয়ড', start24: '15:00', end24: '17:00', startDisplay: '03:00', endDisplay: '05:00', durationMin: 120 },
       { periodId: 'P2', labelBn: '২য় পিরিয়ড', start24: '17:00', end24: '19:00', startDisplay: '05:00', endDisplay: '07:00', durationMin: 120 },
@@ -114,41 +114,169 @@ function main() {
     { roomId: 'R105', roomName: 'Room 105', purpose: 'Bank Job (P3-P4) & Short Course (P1-P2)', capacity: 50, roomType: 'Shared Classroom', availability: 'Bank P3-P4 / Short P1-P2', status: 'Active', remarks: '5th classroom: Bank Job evening (07:00 & 09:00) + Short Courses/Make-up (03:00 & 05:00)' }
   ];
 
-  // 4. Teachers (16 Unique Teachers — NO duplicates for multi-subject teachers; dailyLimit=4 for 4-period course-day blocks)
-  const teachers = [
-    { teacherId: 'T001', teacherName: 'En / জাহিদ স্যার', subjectGroup: 'English', teachingSubjects: 'ইংরেজি', assignedCourses: 'BCS, Bank Job', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Prompt lists preliminary "En"; prior workbook lists "জাহিদ স্যার" — verify against updated teacher image.' },
-    { teacherId: 'T002', teacherName: 'নাজমুল স্যার', subjectGroup: 'English', teachingSubjects: 'ইংরেজি', assignedCourses: 'Primary, NTRCA', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
-    { teacherId: 'T003', teacherName: 'জিহাদ স্যার', subjectGroup: 'English', teachingSubjects: 'ইংরেজি', assignedCourses: '১১–২০তম গ্রেড, Bank Job', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
-    { teacherId: 'T004', teacherName: 'সাজ্জাদ স্যার', subjectGroup: 'B.A / Geography', teachingSubjects: 'বাংলাদেশ বিষয়াবলি, জিওগ্রাফি', assignedCourses: 'BCS, Primary', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
-    { teacherId: 'T005', teacherName: 'শাওন স্যার', subjectGroup: 'B.A / Geography', teachingSubjects: 'বাংলাদেশ বিষয়াবলি, জিওগ্রাফি', assignedCourses: 'NTRCA, ১১–২০তম গ্রেড', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
-    { teacherId: 'T006', teacherName: 'রুস্তম স্যার', subjectGroup: 'B.A / Geography', teachingSubjects: 'বাংলাদেশ বিষয়াবলি, জিওগ্রাফি', assignedCourses: 'BCS, Bank Job, Primary, NTRCA, ১১–২০তম গ্রেড', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
-    { teacherId: 'T007', teacherName: 'আল-আমিন স্যার', subjectGroup: 'I.A', teachingSubjects: 'আন্তর্জাতিক বিষয়াবলি, ইথিকস', assignedCourses: 'BCS, Bank Job, Primary', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify Ethics & weekday availability.' },
-    { teacherId: 'T008', teacherName: 'অভ্র স্যার', subjectGroup: 'I.A', teachingSubjects: 'আন্তর্জাতিক বিষয়াবলি, ইথিকস', assignedCourses: 'NTRCA, ১১–২০তম গ্রেড, BCS', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify Ethics & weekday availability.' },
-    { teacherId: 'T009', teacherName: 'সোহাগ স্যার', subjectGroup: 'Math / M.A', teachingSubjects: 'গণিত, মেন্টাল এবিলিটি, Pending Subject', assignedCourses: 'BCS, Bank Job, Primary', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Single Teacher ID for both Math and M.A.' },
-    { teacherId: 'T010', teacherName: 'রবিউল স্যার', subjectGroup: 'Math / M.A', teachingSubjects: 'গণিত, মেন্টাল এবিলিটি, Pending Subject', assignedCourses: 'BCS, NTRCA, ১১–২০তম গ্রেড', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Single Teacher ID for both Math and M.A.' },
-    { teacherId: 'T011', teacherName: 'মাসুম স্যার', subjectGroup: 'Math', teachingSubjects: 'গণিত, Pending Subject', assignedCourses: 'Bank Job, Primary, NTRCA, ১১–২০তম গ্রেড', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
-    { teacherId: 'T012', teacherName: 'দুলালি ম্যাম', subjectGroup: 'Bangla', teachingSubjects: 'বাংলা', assignedCourses: 'BCS, Primary', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
-    { teacherId: 'T013', teacherName: 'মিলন স্যার', subjectGroup: 'Bangla', teachingSubjects: 'বাংলা', assignedCourses: 'NTRCA, Bank Job', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
-    { teacherId: 'T014', teacherName: 'ওশান স্যার', subjectGroup: 'Bangla', teachingSubjects: 'বাংলা', assignedCourses: '১১–২০তম গ্রেড, Primary', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
-    { teacherId: 'T015', teacherName: 'তৌহিদ স্যার', subjectGroup: 'D.S / ICT', teachingSubjects: 'ডেইলি সাইন্স, আইসিটি', assignedCourses: 'BCS, Bank Job, Primary', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' },
-    { teacherId: 'T016', teacherName: 'ইরফান স্যার', subjectGroup: 'D.S / ICT', teachingSubjects: 'ডেইলি সাইন্স, আইসিটি', assignedCourses: 'NTRCA, ১১–২০তম গ্রেড, BCS', dailyLimit: 4, weeklyLimit: 20, status: 'Active', verificationStatus: 'Unverified', remarks: 'Preliminary list — verify weekday availability against updated image.' }
+  // 4. Teachers (21 Verified Teachers from Updated Availability Image — dailyLimit=4 for 4-period course-day blocks)
+  const teacherSpecs = [
+    {
+      teacherId: 'T001', teacherName: 'Fujail Sir', subjectGroup: 'Bangla', teachingSubjects: 'বাংলা',
+      assignedCourses: 'BCS, Primary, NTRCA, ১১–২০তম গ্রেড, Bank Job',
+      avail: { Friday: 'OK', Saturday: 'OK', Sunday: '-', Monday: '-', Tuesday: 'OK', Wednesday: '-', Thursday: 'Unverified' },
+      remarks: 'Verified from Teacher Availability Image (Thursday cell left blank -> flagged Unverified).'
+    },
+    {
+      teacherId: 'T002', teacherName: 'Milon Sir', subjectGroup: 'Bangla', teachingSubjects: 'বাংলা',
+      assignedCourses: 'NTRCA, BCS, Primary, ১১–২০তম গ্রেড, Bank Job',
+      avail: { Friday: 'OK', Saturday: '-', Sunday: '-', Monday: '-', Tuesday: '-', Wednesday: '-', Thursday: 'OK' },
+      remarks: 'Verified from Teacher Availability Image (Fri, Thu OK).'
+    },
+    {
+      teacherId: 'T003', teacherName: 'Zihad Sir', subjectGroup: 'English', teachingSubjects: 'ইংরেজি',
+      assignedCourses: '১১–২০তম গ্রেড, BCS, Primary, NTRCA, Bank Job',
+      avail: { Friday: 'OK', Saturday: 'OK', Sunday: 'OK', Monday: '-', Tuesday: '-', Wednesday: '-', Thursday: '-' },
+      remarks: 'Verified from Teacher Availability Image (Fri, Sat, Sun OK).'
+    },
+    {
+      teacherId: 'T004', teacherName: 'Jahid Sir', subjectGroup: 'English', teachingSubjects: 'ইংরেজি',
+      assignedCourses: 'BCS, Primary, NTRCA, ১১–২০তম গ্রেড, Bank Job',
+      avail: { Friday: '-', Saturday: 'OK', Sunday: '-', Monday: 'OK', Tuesday: 'OK', Wednesday: 'OK', Thursday: '-' },
+      remarks: 'Verified from Teacher Availability Image (Sat, Mon, Tue, Wed OK).'
+    },
+    {
+      teacherId: 'T005', teacherName: 'Nazmul Sir', subjectGroup: 'English', teachingSubjects: 'ইংরেজি',
+      assignedCourses: 'Primary, NTRCA, BCS, ১১–২০তম গ্রেড, Bank Job',
+      avail: { Friday: 'OK', Saturday: '-', Sunday: '-', Monday: '-', Tuesday: '-', Wednesday: '-', Thursday: 'OK' },
+      remarks: 'Verified from Teacher Availability Image (Fri, Thu OK).'
+    },
+    {
+      teacherId: 'T006', teacherName: 'Sumon Sir', subjectGroup: 'Math', teachingSubjects: 'গণিত, Pending Subject',
+      assignedCourses: 'Primary, NTRCA, ১১–২০তম গ্রেড, BCS, Bank Job',
+      avail: { Friday: 'OK', Saturday: 'OK', Sunday: '-', Monday: '-', Tuesday: '-', Wednesday: '-', Thursday: '-' },
+      remarks: 'Verified from Teacher Availability Image (Fri, Sat OK).'
+    },
+    {
+      teacherId: 'T007', teacherName: 'Alamin Sir', subjectGroup: 'I.A', teachingSubjects: 'আন্তর্জাতিক বিষয়াবলি, ইথিকস',
+      assignedCourses: 'BCS, Bank Job, Primary, NTRCA, ১১–২০তম গ্রেড',
+      avail: { Friday: '-', Saturday: '-', Sunday: '-', Monday: '-', Tuesday: '-', Wednesday: '-', Thursday: 'OK' },
+      remarks: 'Verified from Teacher Availability Image (Thu only OK -> 26 days/6M).'
+    },
+    {
+      teacherId: 'T008', teacherName: 'Belal Sir', subjectGroup: 'D.S / Science', teachingSubjects: 'ডেইলি সাইন্স (DS)',
+      assignedCourses: 'BCS (ডেইলি সাইন্স), Bank Job (Pending D.S)',
+      avail: { Friday: '-', Saturday: '-', Sunday: 'OK', Monday: '-', Tuesday: '-', Wednesday: '-', Thursday: '-' },
+      remarks: 'Verified from Teacher Availability Image (Sun only OK).'
+    },
+    {
+      teacherId: 'T009', teacherName: 'Rustom Sir', subjectGroup: 'B.A / Geography', teachingSubjects: 'বাংলাদেশ বিষয়াবলি, জিওগ্রাফি',
+      assignedCourses: 'BCS, Bank Job, Primary, NTRCA, ১১–২০তম গ্রেড',
+      avail: { Friday: 'OK', Saturday: 'OK', Sunday: '-', Monday: '-', Tuesday: '-', Wednesday: '-', Thursday: '-' },
+      remarks: 'Verified from Teacher Availability Image (Fri, Sat OK).'
+    },
+    {
+      teacherId: 'T010', teacherName: 'Towhid Sir', subjectGroup: 'ICT', teachingSubjects: 'আইসিটি (ICT)',
+      assignedCourses: 'BCS, Primary, NTRCA, ১১–২০তম গ্রেড, Bank Job',
+      avail: { Friday: '-', Saturday: '-', Sunday: 'OK', Monday: 'OK', Tuesday: '-', Wednesday: '-', Thursday: '-' },
+      remarks: 'Verified from Teacher Availability Image (Sun, Mon OK).'
+    },
+    {
+      teacherId: 'T011', teacherName: 'Irfan Sir', subjectGroup: 'D.S / Science', teachingSubjects: 'ডেইলি সাইন্স, সাধারণ বিজ্ঞান',
+      assignedCourses: 'BCS (ডেইলি সাইন্স), Bank Job (Pending D.S)',
+      avail: { Friday: 'OK', Saturday: 'OK', Sunday: '-', Monday: '-', Tuesday: '-', Wednesday: '-', Thursday: '-' },
+      remarks: 'Verified from Teacher Availability Image (Fri, Sat OK).'
+    },
+    {
+      teacherId: 'T012', teacherName: 'Shawn Sir', subjectGroup: 'B.A / Geography', teachingSubjects: 'বাংলাদেশ বিষয়াবলি, জিওগ্রাফি',
+      assignedCourses: 'NTRCA, ১১–২০তম গ্রেড, BCS, Primary, Bank Job',
+      avail: { Friday: '-', Saturday: 'OK', Sunday: 'OK', Monday: 'OK', Tuesday: 'OK', Wednesday: 'OK', Thursday: 'OK' },
+      remarks: 'Verified from Teacher Availability Image (Sat–Thu OK; Fri off).'
+    },
+    {
+      teacherId: 'T013', teacherName: 'Shohag Sir', subjectGroup: 'Math / M.A', teachingSubjects: 'গণিত, মেন্টাল এবিলিটি, Pending Subject',
+      assignedCourses: 'BCS, Primary, NTRCA, ১১–২০তম গ্রেড, Bank Job',
+      avail: { Friday: '-', Saturday: 'OK', Sunday: 'OK', Monday: 'OK', Tuesday: 'OK', Wednesday: 'OK', Thursday: 'OK' },
+      remarks: 'Verified from Teacher Availability Image (Sat–Thu OK; single Teacher ID for Math & M.A).'
+    },
+    {
+      teacherId: 'T014', teacherName: 'Ocean Sir', subjectGroup: 'Bangla', teachingSubjects: 'বাংলা',
+      assignedCourses: '১১–২০তম গ্রেড, Primary, BCS, NTRCA, Bank Job',
+      avail: { Friday: '-', Saturday: 'OK', Sunday: 'OK', Monday: 'OK', Tuesday: 'OK', Wednesday: 'OK', Thursday: 'OK' },
+      remarks: 'Verified from Teacher Availability Image (Sat–Thu OK; Fri off).'
+    },
+    {
+      teacherId: 'T015', teacherName: 'Robiul Sir', subjectGroup: 'Math / M.A', teachingSubjects: 'গণিত, মেন্টাল এবিলিটি, Pending Subject',
+      assignedCourses: 'BCS, NTRCA, ১১–২০তম গ্রেড, Primary, Bank Job',
+      avail: { Friday: '-', Saturday: 'OK', Sunday: 'OK', Monday: 'OK', Tuesday: 'OK', Wednesday: 'OK', Thursday: 'OK' },
+      remarks: 'Verified from Teacher Availability Image (Sat–Thu OK; single Teacher ID for Math & M.A).'
+    },
+    {
+      teacherId: 'T016', teacherName: 'Avro Sir', subjectGroup: 'I.A', teachingSubjects: 'আন্তর্জাতিক বিষয়াবলি, ইথিকস',
+      assignedCourses: 'BCS, NTRCA, ১১–২০তম গ্রেড, Primary, Bank Job',
+      avail: { Friday: 'OK', Saturday: 'OK', Sunday: '-', Monday: '-', Tuesday: '-', Wednesday: '-', Thursday: '-' },
+      remarks: 'Verified from Teacher Availability Image (Fri, Sat only OK -> 51 days/6M).'
+    },
+    {
+      teacherId: 'T017', teacherName: 'Sajjad Sir', subjectGroup: 'B.A / Geography', teachingSubjects: 'বাংলাদেশ বিষয়াবলি, জিওগ্রাফি',
+      assignedCourses: 'BCS, Primary, NTRCA, ১১–২০তম গ্রেড, Bank Job',
+      avail: { Friday: '-', Saturday: 'OK', Sunday: 'OK', Monday: 'OK', Tuesday: 'OK', Wednesday: 'OK', Thursday: 'OK' },
+      remarks: 'Verified from Teacher Availability Image (Sat–Thu OK; Fri off).'
+    },
+    {
+      teacherId: 'T018', teacherName: 'Probal Sir', subjectGroup: 'Math', teachingSubjects: 'গণিত, Pending Subject',
+      assignedCourses: 'Primary, NTRCA, ১১–২০তম গ্রেড, BCS',
+      avail: { Friday: '-', Saturday: 'OK', Sunday: '-', Monday: '-', Tuesday: '-', Wednesday: '-', Thursday: '-' },
+      remarks: 'Verified from Teacher Availability Image (Sat only OK).'
+    },
+    {
+      teacherId: 'T019', teacherName: 'Dip Sir-Bank', subjectGroup: 'Math', teachingSubjects: 'গণিত (Bank), Pending Subject',
+      assignedCourses: 'Bank Job (Primary), BCS, Primary, NTRCA, ১১–২০তম গ্রেড',
+      avail: { Friday: '-', Saturday: 'OK', Sunday: 'OK', Monday: 'OK', Tuesday: 'OK', Wednesday: 'OK', Thursday: 'OK' },
+      remarks: 'Verified from Teacher Availability Image (Sat–Thu OK; dedicated Bank Job Math).'
+    },
+    {
+      teacherId: 'T020', teacherName: 'Pranjol Sir-Bank', subjectGroup: 'ICT', teachingSubjects: 'আইসিটি (Bank ও Main)',
+      assignedCourses: 'Bank Job (Primary Pending ICT), BCS, Primary, NTRCA, ১১–২০তম গ্রেড',
+      avail: { Friday: '-', Saturday: 'OK', Sunday: 'OK', Monday: 'OK', Tuesday: 'OK', Wednesday: 'OK', Thursday: 'OK' },
+      remarks: 'Verified from Teacher Availability Image (Sat–Thu OK; Bank ICT + Main Backup).'
+    },
+    {
+      teacherId: 'T021', teacherName: 'Dipto Sir-Bank', subjectGroup: 'English', teachingSubjects: 'ইংরেজি (Bank)',
+      assignedCourses: 'Bank Job (Primary), BCS, Primary, NTRCA, ১১–২০তম গ্রেড',
+      avail: { Friday: 'OK', Saturday: 'OK', Sunday: '-', Monday: '-', Tuesday: '-', Wednesday: '-', Thursday: '-' },
+      remarks: 'Verified from Teacher Availability Image (Fri, Sat OK; Bank English).'
+    }
   ];
 
-  // 5. Teacher Availability (Saturday–Friday) — Marked Unverified because Teacher Image folder is empty
-  const availability = teachers.map((t, idx) => ({
-    availId: `AV-${String(idx + 1).padStart(2, '0')}`,
-    teacherId: t.teacherId,
-    teacherName: t.teacherName,
-    Saturday: 'Unverified',
-    Sunday: 'Unverified',
-    Monday: 'Unverified',
-    Tuesday: 'Unverified',
-    Wednesday: 'Unverified',
-    Thursday: 'Unverified',
-    Friday: 'Unverified',
-    verificationStatus: 'Unverified',
-    sourceReference: 'Pending Updated Teacher Image (folder empty)'
+  const teachers = teacherSpecs.map(spec => ({
+    teacherId: spec.teacherId,
+    teacherName: spec.teacherName,
+    subjectGroup: spec.subjectGroup,
+    teachingSubjects: spec.teachingSubjects,
+    assignedCourses: spec.assignedCourses,
+    dailyLimit: 4,
+    weeklyLimit: 20,
+    status: 'Active',
+    verificationStatus: Object.values(spec.avail).includes('Unverified') ? 'Unverified' : 'Verified',
+    remarks: spec.remarks
   }));
+
+  // 5. Teacher Availability (Saturday–Friday) — Direct mapping from Updated Teacher Availability Image
+  const availability = teacherSpecs.map((spec, idx) => {
+    const hasBlank = Object.values(spec.avail).includes('Unverified');
+    return {
+      availId: `AV-${String(idx + 1).padStart(2, '0')}`,
+      teacherId: spec.teacherId,
+      teacherName: spec.teacherName,
+      Saturday: spec.avail.Saturday,
+      Sunday: spec.avail.Sunday,
+      Monday: spec.avail.Monday,
+      Tuesday: spec.avail.Tuesday,
+      Wednesday: spec.avail.Wednesday,
+      Thursday: spec.avail.Thursday,
+      Friday: spec.avail.Friday,
+      verificationStatus: hasBlank ? 'Unverified' : 'Verified',
+      sourceReference: hasBlank
+        ? 'Updated Teacher Availability Image (Thu blank)'
+        : 'Updated Teacher Availability Image (21 Teachers)'
+    };
+  });
 
   // 6. Subjects (Exact Part 7 specification — quotas aligned cleanly to 4-period/day & 2-period/day course blocks)
   const subjects = [
@@ -160,8 +288,8 @@ function main() {
     { subjectId: 'SUB-05', courseId: 'C01', courseName: 'BCS', slotNo: 5, subjectName: 'মেন্টাল এবিলিটি', subjectGroup: 'M.A', proposedClasses: 52, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with BSC Lecture Content.docx (মানসিক দক্ষতা)' },
     { subjectId: 'SUB-06', courseId: 'C01', courseName: 'BCS', slotNo: 6, subjectName: 'জিওগ্রাফি', subjectGroup: 'B.A / Geography', proposedClasses: 52, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with BSC Lecture Content.docx (ভূগোল)' },
     { subjectId: 'SUB-07', courseId: 'C01', courseName: 'BCS', slotNo: 7, subjectName: 'ইথিকস', subjectGroup: 'I.A', proposedClasses: 24, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with BSC Lecture Content.docx (নৈতিকতা)' },
-    { subjectId: 'SUB-08', courseId: 'C01', courseName: 'BCS', slotNo: 8, subjectName: 'ডেইলি সাইন্স', subjectGroup: 'D.S / ICT', proposedClasses: 52, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with BSC Lecture Content.docx (দৈনন্দিন বিজ্ঞান)' },
-    { subjectId: 'SUB-09', courseId: 'C01', courseName: 'BCS', slotNo: 9, subjectName: 'আইসিটি', subjectGroup: 'D.S / ICT', proposedClasses: 52, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with BSC Lecture Content.docx (কম্পিউটার ও তথ্যপ্রযুক্তি)' },
+    { subjectId: 'SUB-08', courseId: 'C01', courseName: 'BCS', slotNo: 8, subjectName: 'ডেইলি সাইন্স', subjectGroup: 'D.S / Science', proposedClasses: 52, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with BSC Lecture Content.docx (দৈনন্দিন বিজ্ঞান)' },
+    { subjectId: 'SUB-09', courseId: 'C01', courseName: 'BCS', slotNo: 9, subjectName: 'আইসিটি', subjectGroup: 'ICT', proposedClasses: 52, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with BSC Lecture Content.docx (কম্পিউটার ও তথ্যপ্রযুক্তি)' },
     { subjectId: 'SUB-10', courseId: 'C01', courseName: 'BCS', slotNo: 10, subjectName: 'Pending Subject', subjectGroup: 'Math', proposedClasses: 104, verificationStatus: 'Unverified', status: 'Active', remarks: '10th slot kept as Pending Subject per Part 7; BSC Lecture Content.docx includes গাণিতিক যুক্তি (20 lectures) — awaiting admin verification.' },
 
     // Bank Job (6 slots -> sum = 362 = 181 days x 2 classes/day)
@@ -179,7 +307,7 @@ function main() {
     { subjectId: 'SUB-20', courseId: 'C03', courseName: 'Primary', slotNo: 4, subjectName: 'আন্তর্জাতিক বিষয়াবলি', subjectGroup: 'I.A', proposedClasses: 76, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with Primary Lecture Sheet Content.docx' },
     { subjectId: 'SUB-21', courseId: 'C03', courseName: 'Primary', slotNo: 5, subjectName: 'বাংলাদেশ বিষয়াবলি', subjectGroup: 'B.A / Geography', proposedClasses: 80, verificationStatus: 'Unverified', status: 'Active', remarks: 'DUPLICATE FLAGGED FOR VERIFICATION (Part 7: repeated entry kept intentionally; check if Math/গণিত belongs here)' },
     { subjectId: 'SUB-22', courseId: 'C03', courseName: 'Primary', slotNo: 6, subjectName: 'আন্তর্জাতিক বিষয়াবলি', subjectGroup: 'I.A', proposedClasses: 76, verificationStatus: 'Unverified', status: 'Active', remarks: 'DUPLICATE FLAGGED FOR VERIFICATION (Part 7: repeated entry kept intentionally; check if ডেইলি সাইন্স belongs here)' },
-    { subjectId: 'SUB-23', courseId: 'C03', courseName: 'Primary', slotNo: 7, subjectName: 'আইসিটি', subjectGroup: 'D.S / ICT', proposedClasses: 52, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with Primary Lecture Sheet Content.docx' },
+    { subjectId: 'SUB-23', courseId: 'C03', courseName: 'Primary', slotNo: 7, subjectName: 'আইসিটি', subjectGroup: 'ICT', proposedClasses: 52, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with Primary Lecture Sheet Content.docx' },
     { subjectId: 'SUB-24', courseId: 'C03', courseName: 'Primary', slotNo: 8, subjectName: 'Pending Subject', subjectGroup: 'Math', proposedClasses: 80, verificationStatus: 'Unverified', status: 'Active', remarks: '8th slot pending verification (Primary Lecture Sheet Content.docx includes গণিত & সাধারণ বিজ্ঞান)' },
 
     // NTRCA (8 slots -> sum = 724 = 181 days x 4 classes/day)
@@ -189,7 +317,7 @@ function main() {
     { subjectId: 'SUB-28', courseId: 'C04', courseName: 'NTRCA', slotNo: 4, subjectName: 'আন্তর্জাতিক বিষয়াবলি', subjectGroup: 'I.A', proposedClasses: 76, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with NTRCA Lecture Sheet Content.docx' },
     { subjectId: 'SUB-29', courseId: 'C04', courseName: 'NTRCA', slotNo: 5, subjectName: 'বাংলাদেশ বিষয়াবলি', subjectGroup: 'B.A / Geography', proposedClasses: 80, verificationStatus: 'Unverified', status: 'Active', remarks: 'DUPLICATE FLAGGED FOR VERIFICATION (Part 7: repeated entry kept intentionally)' },
     { subjectId: 'SUB-30', courseId: 'C04', courseName: 'NTRCA', slotNo: 6, subjectName: 'আন্তর্জাতিক বিষয়াবলি', subjectGroup: 'I.A', proposedClasses: 76, verificationStatus: 'Unverified', status: 'Active', remarks: 'DUPLICATE FLAGGED FOR VERIFICATION (Part 7: repeated entry kept intentionally)' },
-    { subjectId: 'SUB-31', courseId: 'C04', courseName: 'NTRCA', slotNo: 7, subjectName: 'আইসিটি', subjectGroup: 'D.S / ICT', proposedClasses: 52, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with NTRCA Lecture Sheet Content.docx' },
+    { subjectId: 'SUB-31', courseId: 'C04', courseName: 'NTRCA', slotNo: 7, subjectName: 'আইসিটি', subjectGroup: 'ICT', proposedClasses: 52, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with NTRCA Lecture Sheet Content.docx' },
     { subjectId: 'SUB-32', courseId: 'C04', courseName: 'NTRCA', slotNo: 8, subjectName: 'Pending Subject', subjectGroup: 'Math', proposedClasses: 80, verificationStatus: 'Unverified', status: 'Active', remarks: '8th slot pending verification (NTRCA Lecture Sheet Content.docx includes গণিত & সাধারণ বিজ্ঞান)' },
 
     // ১১–২০তম গ্রেড (8 slots -> sum = 724 = 181 days x 4 classes/day)
@@ -199,7 +327,7 @@ function main() {
     { subjectId: 'SUB-36', courseId: 'C05', courseName: '১১–২০তম গ্রেড', slotNo: 4, subjectName: 'আন্তর্জাতিক বিষয়াবলি', subjectGroup: 'I.A', proposedClasses: 76, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with 11-20th Grade Lecture Sheet Content.docx' },
     { subjectId: 'SUB-37', courseId: 'C05', courseName: '১১–২০তম গ্রেড', slotNo: 5, subjectName: 'বাংলাদেশ বিষয়াবলি', subjectGroup: 'B.A / Geography', proposedClasses: 80, verificationStatus: 'Unverified', status: 'Active', remarks: 'DUPLICATE FLAGGED FOR VERIFICATION (Part 7: repeated entry kept intentionally)' },
     { subjectId: 'SUB-38', courseId: 'C05', courseName: '১১–২০তম গ্রেড', slotNo: 6, subjectName: 'আন্তর্জাতিক বিষয়াবলি', subjectGroup: 'I.A', proposedClasses: 76, verificationStatus: 'Unverified', status: 'Active', remarks: 'DUPLICATE FLAGGED FOR VERIFICATION (Part 7: repeated entry kept intentionally)' },
-    { subjectId: 'SUB-39', courseId: 'C05', courseName: '১১–২০তম গ্রেড', slotNo: 7, subjectName: 'আইসিটি', subjectGroup: 'D.S / ICT', proposedClasses: 52, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with 11-20th Grade Lecture Sheet Content.docx' },
+    { subjectId: 'SUB-39', courseId: 'C05', courseName: '১১–২০তম গ্রেড', slotNo: 7, subjectName: 'আইসিটি', subjectGroup: 'ICT', proposedClasses: 52, verificationStatus: 'Verified', status: 'Active', remarks: 'Matched with 11-20th Grade Lecture Sheet Content.docx' },
     { subjectId: 'SUB-40', courseId: 'C05', courseName: '১১–২০তম গ্রেড', slotNo: 8, subjectName: 'Pending Subject', subjectGroup: 'Math', proposedClasses: 80, verificationStatus: 'Unverified', status: 'Active', remarks: '8th slot pending verification (11-20th Grade Lecture Sheet Content.docx includes গণিত & সাধারণ বিজ্ঞান)' }
   ];
 
@@ -348,25 +476,29 @@ function main() {
 
   const chapters = [...chapterMap.values()];
 
-  // 8. Teacher Allocation (many-to-many Teacher-Course-Subject)
+  // 8. Teacher Allocation (many-to-many Teacher-Course-Subject using Verified 21 Teachers)
   const groupPrimaryTeachers = {
-    'Bangla': { 'C01': 'T012', 'C02': 'T013', 'C03': 'T012', 'C04': 'T013', 'C05': 'T014' },
-    'English': { 'C01': 'T001', 'C02': 'T001', 'C03': 'T002', 'C04': 'T002', 'C05': 'T003' },
-    'B.A / Geography': { 'C01': 'T004', 'C02': 'T006', 'C03': 'T004', 'C04': 'T005', 'C05': 'T005' },
-    'I.A': { 'C01': 'T007', 'C02': 'T007', 'C03': 'T007', 'C04': 'T008', 'C05': 'T008' },
-    'M.A': { 'C01': 'T010', 'C02': 'T009', 'C03': 'T009', 'C04': 'T010', 'C05': 'T010' },
-    'Math': { 'C01': 'T009', 'C02': 'T009', 'C03': 'T011', 'C04': 'T010', 'C05': 'T011' },
-    'D.S / ICT': { 'C01': 'T015', 'C02': 'T015', 'C03': 'T015', 'C04': 'T016', 'C05': 'T016' }
+    'Bangla': { 'C01': 'T001', 'C02': 'T014', 'C03': 'T014', 'C04': 'T002', 'C05': 'T014' },
+    'English': { 'C01': 'T004', 'C02': 'T021', 'C03': 'T005', 'C04': 'T004', 'C05': 'T003' },
+    'B.A / Geography': { 'C01': 'T017', 'C02': 'T009', 'C03': 'T017', 'C04': 'T012', 'C05': 'T012' },
+    'I.A': { 'C01': 'T007', 'C02': 'T016', 'C03': 'T007', 'C04': 'T016', 'C05': 'T016' },
+    'M.A': { 'C01': 'T013', 'C02': 'T013', 'C03': 'T013', 'C04': 'T015', 'C05': 'T015' },
+    'Math': { 'C01': 'T013', 'C02': 'T019', 'C03': 'T006', 'C04': 'T015', 'C05': 'T018' },
+    'D.S / Science': { 'C01': 'T008', 'C02': 'T011', 'C03': 'T008', 'C04': 'T011', 'C05': 'T011' },
+    'ICT': { 'C01': 'T010', 'C02': 'T020', 'C03': 'T010', 'C04': 'T010', 'C05': 'T020' },
+    'D.S / ICT': { 'C01': 'T010', 'C02': 'T020', 'C03': 'T010', 'C04': 'T010', 'C05': 'T020' }
   };
 
   const groupPool = {
-    'Bangla': ['T012', 'T013', 'T014'],
-    'English': ['T001', 'T002', 'T003'],
-    'B.A / Geography': ['T004', 'T005', 'T006'],
-    'I.A': ['T007', 'T008'],
-    'M.A': ['T009', 'T010'],
-    'Math': ['T009', 'T010', 'T011'],
-    'D.S / ICT': ['T015', 'T016']
+    'Bangla': ['T001', 'T002', 'T014'],
+    'English': ['T003', 'T004', 'T005', 'T021'],
+    'B.A / Geography': ['T009', 'T012', 'T017'],
+    'I.A': ['T007', 'T016'],
+    'M.A': ['T013', 'T015'],
+    'Math': ['T006', 'T013', 'T015', 'T018', 'T019'],
+    'D.S / Science': ['T008', 'T011'],
+    'ICT': ['T010', 'T020'],
+    'D.S / ICT': ['T020', 'T010', 'T008', 'T011']
   };
 
   const teacherAllocations = [];
@@ -498,6 +630,13 @@ function main() {
       const subs = subjects
         .filter(s => s.courseId === course.courseId && remQuota[s.subjectId] >= blockSize)
         .sort((a, b) => {
+          // Prioritize scarce I.A slots on Thu/Fri/Sat so zero I.A days go unused; prefer verified subjects before duplicate/pending slots
+          const aIA = a.subjectGroup === 'I.A' ? 0 : 1;
+          const bIA = b.subjectGroup === 'I.A' ? 0 : 1;
+          if (aIA !== bIA) return aIA - bIA;
+          if (a.verificationStatus !== b.verificationStatus) {
+            return a.verificationStatus === 'Verified' ? -1 : 1;
+          }
           const aRatio = remQuota[a.subjectId] / Math.max(1, totalQuota[a.subjectId]);
           const bRatio = remQuota[b.subjectId] / Math.max(1, totalQuota[b.subjectId]);
           if (Math.abs(bRatio - aRatio) > 0.001) return bRatio - aRatio;
@@ -509,10 +648,10 @@ function main() {
         const allocs = teacherAllocations
           .filter(a => a.subjectId === sub.subjectId && a.status === 'Active')
           .sort((a, b) => {
+            if (a.role !== b.role) return a.role === 'Primary' ? -1 : 1;
             const aWk = teacherWeekCount[weekNum][a.teacherId] || 0;
             const bWk = teacherWeekCount[weekNum][b.teacherId] || 0;
             if (aWk !== bWk) return aWk - bWk;
-            if (a.role !== b.role) return a.role === 'Primary' ? -1 : 1;
             return (teacherTotalCount[a.teacherId] || 0) - (teacherTotalCount[b.teacherId] || 0);
           });
 
@@ -534,39 +673,61 @@ function main() {
       return pairs;
     }
 
-    // Order Bank Job & harder courses fairly so backtracking finds a valid 5-course assignment cleanly
+    // Order Bank Job & harder courses fairly so backtracking finds maximum valid daily assignment
     const orderedCourses = [...mainCourses].sort((a, b) => {
       const aOpts = getCandidatesForCourse(a).length;
       const bOpts = getCandidatesForCourse(b).length;
       return aOpts - bOpts;
     });
 
-    function solveDay(idx) {
-      if (idx >= orderedCourses.length) return true;
+    let bestDayAssignments = new Map();
+    let bestScore = -1;
+    let searchNodes = 0;
+
+    function solveDay(idx, curScore) {
+      if (curScore > bestScore) {
+        bestScore = curScore;
+        bestDayAssignments = new Map(dayAssignments);
+      }
+      if (bestScore === orderedCourses.length * 10 + 1) return true;
+      if (idx >= orderedCourses.length || searchNodes > 1500) return false;
+      searchNodes++;
+
       const course = orderedCourses[idx];
       const candidates = getCandidatesForCourse(course);
       for (const pair of candidates) {
         usedTeachersToday.add(pair.teacher.teacherId);
         dayAssignments.set(course.courseId, pair);
-        if (solveDay(idx + 1)) return true;
+        const bonus = pair.sub.subjectGroup === 'I.A' ? 11 : 10;
+        if (solveDay(idx + 1, curScore + bonus)) return true;
         usedTeachersToday.delete(pair.teacher.teacherId);
         dayAssignments.delete(course.courseId);
       }
+      // If this course has no compatible teacher today (e.g. only I.A left on Sun-Wed), still try assigning the remaining courses!
+      solveDay(idx + 1, curScore);
       return false;
     }
 
-    const okDay = solveDay(0);
-    if (!okDay) {
-      for (const c of mainCourses) {
-        if (!dayAssignments.has(c.courseId)) {
+    solveDay(0, 0);
+    dayAssignments.clear();
+    for (const [k, v] of bestDayAssignments.entries()) dayAssignments.set(k, v);
+
+    for (const c of mainCourses) {
+      if (!dayAssignments.has(c.courseId)) {
+        const remSubs = subjects.filter(s => s.courseId === c.courseId && remQuota[s.subjectId] >= c.dailyTarget);
+        const targetSub = remSubs[0];
+        if (targetSub) {
+          remQuota[targetSub.subjectId] -= c.dailyTarget;
           for (const pId of c.allowedPeriods) {
             unscheduled.push({
               unschedId: `UNS-${String(unscheduled.length + 1).padStart(4, '0')}`,
               date: cal.date,
               periodId: pId,
               courseId: c.courseId,
-              subjectId: 'NONE',
-              reason: `Backtracking could not allocate a non-conflicting course-day teacher block (daysLeft=${daysLeft})`
+              subjectId: targetSub.subjectId,
+              reason: targetSub.subjectGroup === 'I.A'
+                ? `I.A capacity bottleneck: only Alamin Sir (Thu) & Avro Sir (Fri, Sat) available (${cal.weekday} has no OK I.A teacher)`
+                : `No non-conflicting teacher available on ${cal.weekday} (Strict OK Only mode, daysLeft=${daysLeft})`
             });
           }
         }
@@ -629,8 +790,8 @@ function main() {
           completionDate: '',
           actualDuration: '',
           remarks: chosenSub.verificationStatus === 'Unverified'
-            ? 'Subject/Availability Unverified (Course-Day 1-Teacher Block)'
-            : 'Teacher availability Unverified (Course-Day 1-Teacher Block)',
+            ? 'Subject Unverified Duplicate/Pending (Verified Teacher Availability)'
+            : 'Scheduled strictly on Teacher OK weekday (Course-Day 1-Teacher Block)',
           createdDate: '2026-11-30',
           lastModifiedDate: '2026-11-30'
         });
@@ -661,9 +822,13 @@ function main() {
     };
   });
 
-  // 13. Short Course sample entry (uses free Room 105 P1 slot & a teacher free on 2026-11-15)
+  // 13. Short Course sample entry (uses free Room 105 P1 slot & an OK teacher free on 2026-11-15 Sunday)
   const busyOnNov15 = new Set(sessions.filter(s => s.scheduledDate === '2026-11-15').map(s => s.teacherId));
-  const freeScTeacher = teachers.find(t => !busyOnNov15.has(t.teacherId))?.teacherId || 'T014';
+  const freeScTeacher =
+    teachers.find(t => {
+      const av = availability.find(a => a.teacherId === t.teacherId);
+      return av && av.Sunday === 'OK' && !busyOnNov15.has(t.teacherId);
+    })?.teacherId || 'T014';
   const shortCourseSessions = [
     {
       classId: 'SC-001',
@@ -690,31 +855,31 @@ function main() {
     {
       changeId: 'AUD-0001',
       classId: 'SYSTEM',
-      oldValue: 'Preliminary Draft',
-      newValue: '3,258 Scheduled Sessions',
-      changedField: 'Routine Generation',
+      oldValue: '16 Unverified Teachers',
+      newValue: `${sessions.length.toLocaleString()} Scheduled Sessions (21 Verified Teachers)`,
+      changedField: 'Teacher Matrix & Routine Update',
       modifiedBy: 'System Engine',
       modificationDate: '2026-11-30',
-      reason: 'Initial constraint-based 6-month routine generation from 5 extracted Word files'
+      reason: `Applied 21-teacher availability image (Strict OK Only); Unscheduled=${unscheduled.length}`
     }
   ];
 
   const systemLogs = [
     {
       logId: 'LOG-0001',
-      timestamp: '2026-11-30 00:35:00',
-      module: 'DOCX Extractor',
-      action: 'Extract & Convert Bijoy->Unicode',
+      timestamp: '2026-11-30 09:05:00',
+      module: 'DOCX & Image Sync',
+      action: 'Load 21-Teacher Availability Image',
       status: 'Success',
-      details: `Extracted 5 local .docx files (${chapters.length} chapters, ${topics.length} topics). FILE-06 (Google Drive / Bank Job) marked Pending.`
+      details: `Updated 21 Teachers (Fujail Sir..Dipto Sir-Bank) from uploaded schedule image; Fujail Sir Thursday marked Unverified (blank cell).`
     },
     {
       logId: 'LOG-0002',
-      timestamp: '2026-11-30 00:35:05',
+      timestamp: '2026-11-30 09:05:05',
       module: 'Routine Generator',
-      action: 'Constraint-Based Scheduling',
+      action: 'Constraint-Based Scheduling (Strict OK)',
       status: unscheduled.length === 0 ? 'Success' : 'Warning',
-      details: `Scheduled ${sessions.length}/3,258 main classes across ${calendarDays.length} days; Unscheduled=${unscheduled.length}.`
+      details: `Scheduled ${sessions.length}/3,258 main classes across ${calendarDays.length} days; Unscheduled=${unscheduled.length} (I.A Thu/Fri/Sat capacity ceiling).`
     }
   ];
 

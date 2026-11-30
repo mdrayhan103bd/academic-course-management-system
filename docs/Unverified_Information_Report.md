@@ -2,12 +2,11 @@
 
 All missing, inaccessible, duplicate, or unverified items are transparently logged below without fabrication.
 
-## 1. Missing External Inputs
-- **Google Drive Source Folder:** Cannot directly enumerate/download `https://drive.google.com/drive/folders/1VX6He9Lo2EBHSztn3Qk-ytWYDKCD3EPQ?usp=drive_link`. Please provide a ZIP archive if additional Word files (e.g., Bank Job Lecture Content) exist beyond the 5 local `.docx` files.
-- **Updated Teacher Information Image:** Directory `Teacher Name abong kondin class nite parben ar kon subject er kondin class hobe` currently contains **0 files**. Therefore:
-  - All 16 teachers in `06. Teacher Database` are flagged `Unverified` against the updated image.
-  - `T001` is recorded as `En / জাহিদ স্যার` (`Prompt lists "En"; prior workbook lists "জাহিদ স্যার"`).
-  - All 16 × 7 weekday availability cells in `08. Teacher Availability` are marked `Unverified` rather than guessing `OK` or `-`.
+## 1. Source Verification & Capacity Findings
+- **Google Drive Source Folder:** Cannot directly enumerate/download `https://drive.google.com/drive/folders/1VX6He9Lo2EBHSztn3Qk-ytWYDKCD3EPQ?usp=drive_link`. Bank Job Word TOC (`BK-039`–`BK-044`) remains flagged `Pending` / `Unverified`.
+- **Updated Teacher Availability Image (Applied):** Loaded all **21 verified teachers** (`Fujail Sir` through `Dipto Sir-Bank`) and exact `OK` / `-` weekday availability cells from the uploaded image under `Strict OK Only` scheduling.
+- **Blank Cell Transparency:** `T001` (`Fujail Sir`) had a blank Thursday cell in the uploaded image; marked `Unverified` (not guessed as `OK`) so zero unverified classes are scheduled on Thursday.
+- **I.A Faculty Bottleneck (300 Unscheduled Classes):** Only `Alamin Sir` (Thu = 26 days) and `Avro Sir` (Fri, Sat = 51 days) teach I.A (`77` available days across 6 months vs `152` I.A course-days requested, including `57` flagged duplicate I.A days). All 2958 feasible classes are scheduled with **0 critical conflicts** and 300 impossible excess I.A slots are logged in `27. Unscheduled Classes`.
 
 ## 2. Unverified / Pending / Flagged Duplicate Subject Slots
 | Subject ID | Course | Slot # | Subject Name | Status | Reason / Note |

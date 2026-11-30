@@ -22,6 +22,8 @@ const SESS_MAX_ROW = 3350;
 function buildPart1(wb, db) {
   const SESS = `'19. Class Sessions'`;
   const SETUP = `'03. Setup'`;
+  const tLastRow = 4 + db.teachers.length;
+  const tTotRow = tLastRow + 1;
 
   // =========================================================================
   // 01. DASHBOARD
@@ -70,7 +72,7 @@ function buildPart1(wb, db) {
   const filterLabels = [
     ['Course:', 'B6', 'All', `'30. Validation Lists'!$H$5:$H$12`],
     ['Subject:', 'D6', 'All', `'30. Validation Lists'!$I$5:$I$17`],
-    ['Teacher:', 'F6', 'All', `'30. Validation Lists'!$J$5:$J$21`],
+    ['Teacher:', 'F6', 'All', `'30. Validation Lists'!$J$5:$J$${5 + db.teachers.length}`],
     ['Month:', 'I6', 'All', `'30. Validation Lists'!$L$5:$L$11`],
     ['Room:', 'K6', 'All', `'30. Validation Lists'!$K$5:$K$${5 + db.rooms.length}`],
     ['Status:', 'M6', 'All', `'30. Validation Lists'!$A$5:$A$10`]
@@ -97,7 +99,7 @@ function buildPart1(wb, db) {
   ws01.getRow(7).height = 8;
   const kpiTop = [
     [1, 'Total Courses (মোট কোর্স)', `=COUNTA('04. Course Database'!A5:A11)`, COLORS.NAVY],
-    [3, 'Total Teachers (শিক্ষক)', `=COUNTA('06. Teacher Database'!A5:A20)`, COLORS.NAVY],
+    [3, 'Total Teachers (শিক্ষক)', `=COUNTA('06. Teacher Database'!A5:A${tLastRow})`, COLORS.NAVY],
     [5, 'Total Subjects (বিষয়)', `=COUNTA('05. Subject Database'!A5:A44)`, COLORS.NAVY],
     [9, 'Total Books (বই)', `=COUNTA('09. Book Database'!A15:A${14 + db.books.length})`, COLORS.SLATE],
     [12, 'Chapters / Topics', `=COUNTA('11. Chapter & Topic Database'!A5:A${4 + db.chapters.length})&" / "&COUNTA('10. Table of Contents'!A5:A${4 + Math.max(db.tocEntries.length, db.topics.length)})`, COLORS.SLATE]
@@ -275,7 +277,7 @@ function buildPart1(wb, db) {
     ['Critical Hard-Constraint Conflicts', `='26. Conflict Report'!B5`, `=IF(B26=0,"OK","CONFLICT")`, '26. Conflict Report'],
     ['Warning Alerts (Unverified Availability/Subject)', `='26. Conflict Report'!B6`, `=IF(B27=0,"OK","Warning")`, '26. Conflict Report'],
     ['Subject Class Allocation Mismatch', `='12. Class Distribution'!D13`, `=IF(B28=0,"OK","MISMATCH")`, '12. Class Distribution'],
-    ['Unscheduled Sessions', `=COUNTA('27. Unscheduled Classes'!A5:A200)-COUNTIF('27. Unscheduled Classes'!A5:A200,"")`, `=IF(B29=0,"OK","Warning")`, '27. Unscheduled Classes'],
+    ['Unscheduled Sessions', `=COUNTA('27. Unscheduled Classes'!A6:A1000)`, `=IF(B29=0,"OK","Warning")`, '27. Unscheduled Classes'],
     ['Short Course Teacher/Room Conflicts', `=COUNTIF('18. Short Course Management'!K16:K45,"*CONFLICT*")`, `=IF(B30=0,"OK","CONFLICT")`, '18. Short Course Management']
   ];
   ws01.getRow(25).getCell(1).value = 'Check Metric';
@@ -325,10 +327,10 @@ function buildPart1(wb, db) {
   styleTableHeader(ws02.getRow(4), 6);
 
   const guideRows = [
-    ['Section A', 'Introduction: System Overview (সিস্টেম পরিচিতি)', 'এই Excel 2021 Academic & Course Management System-টি ৫টি মেইন কোর্স (BCS, Bank Job, Primary, NTRCA, ১১–২০তম গ্রেড) এবং ২টি শর্ট কোর্স, ১৬ জন শিক্ষক, ৭টি রুম, ৪৪টি বই, ৬৩৯টি অধ্যায়, ৮৯৩টি টপিক এবং ৬ মাসের (১ নভেম্বর ২০২৬ – ৩০ এপ্রিল ২০২৭, মোট ১৮১ দিন, ৩,২৫৮টি ক্লাস) সম্পূর্ণ রুটিন ও অগ্রগতি পরিচালনার জন্য তৈরি। এটি ভবিষ্যতের Antigravity ওয়েব অ্যাপ্লিকেশনের জন্য রিলেশনাল ডাটাবেজ প্রোটোটাইপ হিসেবেও কাজ করবে।', '01. Dashboard', 'সবুজ=সম্পন্ন, হলুদ=সতর্কতা, লাল=কনফ্লিক্ট', 'Ready'],
+    ['Section A', 'Introduction: System Overview (সিস্টেম পরিচিতি)', `এই Excel 2021 Academic & Course Management System-টি ৫টি মেইন কোর্স (BCS, Bank Job, Primary, NTRCA, ১১–২০তম গ্রেড) এবং ২টি শর্ট কোর্স, ${db.teachers.length} জন শিক্ষক, ৫টি রুম (Room 101–105), ৪৪টি বই, ৬৩৯টি অধ্যায়, ৮৯৩টি টপিক এবং ৬ মাসের (১ নভেম্বর ২০২৬ – ৩০ এপ্রিল ২০২৭, মোট ১৮১ দিন, ৩,২৫৮টি টার্গেট ক্লাস) সম্পূর্ণ রুটিন ও অগ্রগতি পরিচালনার জন্য তৈরি।`, '01. Dashboard', 'সবুজ=সম্পন্ন, হলুদ=সতর্কতা, লাল=কনফ্লিক্ট', 'Ready'],
     ['Section A', 'Workbook Structure & Navigation (নেভিগেশন)', 'ওয়ার্কবুকে মোট ৩২টি সংযুক্ত শিট রয়েছে। ক্রিম রঙের সেলগুলো (Cream Cells) এডিটযোগ্য ইনপুট সেল এবং হালকা নীল সেলগুলো (Ice Blue) অটোমেটিক ফর্মুলা সেল। প্রতিটি শিটের উপরে ড্যাশবোর্ডে ফেরার হাইপারলিংক রয়েছে।', '01. Dashboard', 'ফর্মুলা সেলে সরাসরি লিখবেন না', 'Ready'],
     ['Section B', 'Initial Setup: Course Dates & Periods (তারিখ ও পিরিয়ড)', '03. Setup শিটে Start Date (2026-11-01), End Date (2027-04-30), Class Duration (120 মিনিট), Time Mode (AM/PM) এবং ৪টি পিরিয়ডের (03:00, 05:00, 07:00, 09:00) সময় পরিবর্তন করা যায়। তারিখ বা AM/PM পরিবর্তন করলে পুরো ১৮১ দিনের ক্যালেন্ডার ও রুটিন স্বয়ংক্রিয়ভাবে আপডেট হবে।', '03. Setup', 'C5:C11 এবং C14:D17 এডিট করুন', 'Ready'],
-    ['Section B', 'Courses, Teachers, Subjects & Rooms Setup', 'নতুন কোর্স যোগ বা নিষ্ক্রিয় করতে 04. Course Database ব্যবহার করুন (পুরোনো ডেটা কখনো মুছবেন না)। শিক্ষকদের মূল প্রোফাইল 06. Teacher Database-এ (একজন শিক্ষকের একটিই Teacher ID), কোর্স-বিষয় বরাদ্দ 07. Teacher Allocation-এ, সাপ্তাহিক প্রাপ্যতা (OK / -) 08. Teacher Availability-এ এবং রুম 13. Room Database-এ কনফিগার করুন।', '08. Teacher Availability', 'আপডেটেড ছবি পেলে OK / - দিন', 'Unverified'],
+    ['Section B', 'Courses, Teachers, Subjects & Rooms Setup', 'নতুন কোর্স যোগ বা নিষ্ক্রিয় করতে 04. Course Database ব্যবহার করুন (পুরোনো ডেটা কখনো মুছবেন না)। শিক্ষকদের মূল প্রোফাইল 06. Teacher Database-এ (একজন শিক্ষকের একটিই Teacher ID), কোর্স-বিষয় বরাদ্দ 07. Teacher Allocation-এ, সাপ্তাহিক প্রাপ্যতা (OK / -) 08. Teacher Availability-এ (২১ শিক্ষকের ইমেজ অনুযায়ী ভেরিফাইড) এবং রুম 13. Room Database-এ কনফিগার করুন।', '08. Teacher Availability', 'ইমেজ অনুযায়ী OK / - সেট করা', 'Ready'],
     ['Section C', 'Book Management & TOC (বই ও সূচিপত্র)', 'সোর্স ওয়ার্ড (.docx) ফাইল থেকে প্রাপ্ত সমস্ত বই 09. Book Database-এ এবং পূর্ণাঙ্গ সূচিপত্র (TOC) 10. Table of Contents-এ সংরক্ষিত আছে। নতুন বই বা অধ্যায় যোগ করতে হলে 09 ও 11 নং শিটে ইউনিক ID (BK-xxx, CHP-xxx) ব্যবহার করুন এবং Verification কলামে Verified/Unverified নির্বাচন করুন।', '10. Table of Contents', 'মূল সূচিপত্র কখনো মুছবেন না', 'Ready'],
     ['Section D', 'Class Distribution & Approval (বিষয়ভিত্তিক ক্লাস বণ্টন)', '12. Class Distribution শিটে প্রতিটি কোর্সের বিষয়ের জন্য Proposed Classes দেওয়া আছে। অ্যাডমিন Approved Classes কলামে সংখ্যা পরিবর্তন করতে পারবেন। সিস্টেম স্বয়ংক্রিয়ভাবে যাচাই করে SUM(Approved) = Course Total (৭২৪/৩৬২) মিলছে কি না; না মিললে লাল MISMATCH WARNING দেখাবে।', '12. Class Distribution', 'কোর্স টোটাল মিলিয়ে নিন', 'Pending'],
     ['Section E', 'Routine Generation (স্বয়ংক্রিয় রুটিন তৈরি)', '16. Routine Generator শিট থেকে বা 14. Weekly Routine থেকে রুটিন দেখা ও তৈরি করা যায়। কনস্ট্রেইন্ট ইঞ্জিন Bank Job-এর সময়সীমা (শুধু P3 ও P4), শিক্ষকের প্রাপ্যতা, ডাবল বুকিং, রুম কনফ্লিক্ট ও ডেইলি/উইকলি লিমিট কঠোরভাবে মেনে চলে। যে ক্লাস শিডিউল করা অসম্ভব তা 27. Unscheduled Classes-এ কারণসহ দেখানো হয়।', '16. Routine Generator', 'হার্ড কনস্ট্রেইন্ট ভঙ্গ হবে না', 'Ready'],
@@ -579,7 +581,7 @@ function buildPart1(wb, db) {
   // 06. TEACHER DATABASE
   // =========================================================================
   const ws06 = wb.addWorksheet('06. Teacher Database', { properties: { tabColor: { argb: COLORS.NAVY } } });
-  addBanner(ws06, '06. TEACHER MASTER DATABASE (শিক্ষক ডেটাবেজ)', 'tblTeachers — 16 Unique Teacher IDs (Multi-subject faculty like সোহাগ স্যার & রবিউল স্যার share ONE Teacher ID)', 14);
+  addBanner(ws06, '06. TEACHER MASTER DATABASE (শিক্ষক ডেটাবেজ)', `tblTeachers — ${db.teachers.length} Unique Verified Teacher IDs (Multi-subject faculty like Shohag Sir & Robiul Sir share ONE Teacher ID)`, 14);
   setColWidths(ws06, [11, 22, 16, 26, 26, 11, 12, 14, 12, 12, 18, 14, 11, 38]);
 
   const c06Hdrs = ['Teacher ID', 'Teacher Name', 'Subject Group', 'Teaching Subjects', 'Assigned Courses', 'Daily Limit', 'Weekly Limit', 'Total Assigned', 'Completed', 'Remaining', 'Availability Summary', 'Verification', 'Status', 'Remarks'];
@@ -615,18 +617,18 @@ function buildPart1(wb, db) {
     r.getCell(13).dataValidation = { type: 'list', allowBlank: false, formulae: [`='30. Validation Lists'!$D$5:$D$6`] };
   });
 
-  const tot06 = ws06.getRow(21);
+  const tot06 = ws06.getRow(tTotRow);
   tot06.getCell(1).value = 'TOTAL';
-  tot06.getCell(2).value = '16 Unique Teachers';
+  tot06.getCell(2).value = `${db.teachers.length} Unique Teachers`;
   [8, 9, 10].forEach(c => {
     const L = colLetter(c);
-    tot06.getCell(c).value = { formula: `=SUM(${L}5:${L}20)` };
+    tot06.getCell(c).value = { formula: `=SUM(${L}5:${L}${tLastRow})` };
     tot06.getCell(c).numFmt = '#,##0';
     tot06.getCell(c).alignment = { vertical: 'middle', horizontal: 'center' };
   });
   styleTotalRow(tot06, 14);
   addExcelTable(ws06, 'tblTeachers', 4, c06Hdrs, db.teachers.length);
-  addStatusCF(ws06, 'L5:M20');
+  addStatusCF(ws06, `L5:M${tLastRow}`);
 
   // =========================================================================
   // 07. TEACHER ALLOCATION
@@ -645,7 +647,7 @@ function buildPart1(wb, db) {
     r.height = 20;
     r.getCell(1).value = a.allocId;
     r.getCell(2).value = a.teacherId;
-    r.getCell(3).value = { formula: `=IFERROR(INDEX('06. Teacher Database'!$B$5:$B$20,MATCH(B${rNum},'06. Teacher Database'!$A$5:$A$20,0)),"")` };
+    r.getCell(3).value = { formula: `=IFERROR(INDEX('06. Teacher Database'!$B$5:$B$${tLastRow},MATCH(B${rNum},'06. Teacher Database'!$A$5:$A$${tLastRow},0)),"")` };
     r.getCell(4).value = a.courseId;
     r.getCell(5).value = { formula: `=IFERROR(INDEX('04. Course Database'!$B$5:$B$11,MATCH(D${rNum},'04. Course Database'!$A$5:$A$11,0)),"")` };
     r.getCell(6).value = a.subjectId;
@@ -671,7 +673,7 @@ function buildPart1(wb, db) {
   // 08. TEACHER AVAILABILITY
   // =========================================================================
   const ws08 = wb.addWorksheet('08. Teacher Availability', { properties: { tabColor: { argb: COLORS.YELLOW_FG } } });
-  addBanner(ws08, '08. WEEKLY TEACHER AVAILABILITY (শিক্ষকদের সাপ্তাহিক প্রাপ্যতা)', 'tblAvailability — OK = Available | - = Not Available | Unverified = Pending Updated Teacher Image (Editable without changing formulas/VBA)', 11);
+  addBanner(ws08, '08. WEEKLY TEACHER AVAILABILITY (শিক্ষকদের সাপ্তাহিক প্রাপ্যতা)', 'tblAvailability — OK = Available | - = Not Available | Unverified = Blank cell (Fujail Sir Thu) — Loaded from Uploaded 21-Teacher Availability Image', 11);
   setColWidths(ws08, [11, 22, 13, 13, 13, 13, 13, 13, 13, 14, 34]);
 
   const c08Hdrs = ['Teacher ID', 'Teacher Name', 'Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Verification', 'Source Reference'];
@@ -683,7 +685,7 @@ function buildPart1(wb, db) {
     const r = ws08.getRow(rNum);
     r.height = 22;
     r.getCell(1).value = av.teacherId;
-    r.getCell(2).value = { formula: `=IFERROR(INDEX('06. Teacher Database'!$B$5:$B$20,MATCH(A${rNum},'06. Teacher Database'!$A$5:$A$20,0)),"")` };
+    r.getCell(2).value = { formula: `=IFERROR(INDEX('06. Teacher Database'!$B$5:$B$${tLastRow},MATCH(A${rNum},'06. Teacher Database'!$A$5:$A$${tLastRow},0)),"")` };
     const days = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
     days.forEach((d, di) => {
       const cell = r.getCell(3 + di);
@@ -699,7 +701,7 @@ function buildPart1(wb, db) {
     styleDataCell(r.getCell(11), { align: 'left', alt: idx % 2 === 1 });
   });
   addExcelTable(ws08, 'tblAvailability', 4, c08Hdrs, db.availability.length);
-  addStatusCF(ws08, 'C5:J20');
+  addStatusCF(ws08, `C5:J${tLastRow}`);
 
   // =========================================================================
   // 09. BOOK DATABASE (Includes Source File Extraction Summary + tblBooks)
