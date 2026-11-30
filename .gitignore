@@ -6,5 +6,6 @@ out/
 backups/
 *.log
 ~$*.xlsx
+*.tsbuildinfo
 
 .vercel

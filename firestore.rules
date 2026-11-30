@@ -8,7 +8,7 @@ rules_version = '2';
 //
 // Access Model:
 //   - Public read-only access (allow read: if true) for students/viewers
-//     on the four explicitly published operational collections below.
+//     on the five explicitly published operational collections below.
 //   - Authenticated Firebase users (request.auth != null) required for writes.
 //   - No client-side deletion on any collection; audit_logs is append-only.
 //   - NOTE: Because these collections are publicly readable, actor email fields
@@ -43,6 +43,19 @@ rules_version = '2';
 //   - actualDuration: string (0..16 chars) | number (0..1440) (optional)
 //   - remarks: string (optional, 0..500 chars)
 //   - lastModifiedDate: string (optional, 0..64 chars)
+//   - bookId: string (optional, 0..32 chars)
+//   - chapterId: string (optional, 0..32 chars)
+//   - topicId: string (optional, 0..32 chars)
+//   - updatedByUid: string (required, 1..128 chars, == request.auth.uid)
+//   - updatedByEmail: string (required, 0..254 chars, valid email or empty)
+//   - updatedAt: timestamp | string (required, string 1..64 chars)
+//
+// Collection: curriculum_edits
+// Document ID: {itemId} (1..48 chars, e.g. 'BK-001', 'CHP-0001', 'TOP-0001')
+// Fields:
+//   - itemId: string (required, 1..48 chars, == document ID)
+//   - entityType: string (required, enum: book|chapter|topic, immutable on update)
+//   - data: map (required, 1..20 keys — stores Book, Chapter, or Topic object including bookId, chapterId, topicId, courseId, subjectId, etc., plus optional subTopics list up to 100 items on a topic)
 //   - updatedByUid: string (required, 1..128 chars, == request.auth.uid)
 //   - updatedByEmail: string (required, 0..254 chars, valid email or empty)
 //   - updatedAt: timestamp | string (required, string 1..64 chars)
@@ -108,6 +121,22 @@ service cloud.firestore {
              (request.resource.data[field] is string &&
               request.resource.data[field].size() >= minLen &&
               request.resource.data[field].size() <= maxLen);
+    }
+
+    // Validate optional string field inside a nested map
+    function isValidOptionalMapString(m, field, minLen, maxLen) {
+      return !(field in m) ||
+             (m[field] is string &&
+              m[field].size() >= minLen &&
+              m[field].size() <= maxLen);
+    }
+
+    // Validate optional non-negative numeric field inside a nested map
+    function isValidOptionalMapNonNegNumber(m, field, maxVal) {
+      return !(field in m) ||
+             ((m[field] is int || m[field] is float) &&
+              m[field] >= 0 &&
+              m[field] <= maxVal);
     }
 
     // Validate email format
@@ -228,6 +257,7 @@ service cloud.firestore {
                'classId', 'classStatus', 'teacherId', 'roomId', 'periodId',
                'scheduledDate', 'startTime', 'endTime', 'completionDate',
                'actualDuration', 'remarks', 'lastModifiedDate',
+               'bookId', 'chapterId', 'topicId',
                'updatedByUid', 'updatedByEmail', 'updatedAt'
              ]) &&
              hasRequiredFields([
@@ -246,9 +276,83 @@ service cloud.firestore {
              isValidOptionalDuration(data) &&
              isValidOptionalString('remarks', 0, 500) &&
              isValidOptionalString('lastModifiedDate', 0, 64) &&
+             isValidOptionalString('bookId', 0, 32) &&
+             isValidOptionalString('chapterId', 0, 32) &&
+             isValidOptionalString('topicId', 0, 32) &&
              isValidActorUid(data.updatedByUid) &&
              isValidActorEmail(data.updatedByEmail) &&
              isValidTimestampOrDateString(data.updatedAt);
+    }
+
+    function isValidCurriculumPayload(entityType, payload) {
+      return payload is map &&
+             payload.size() >= 1 &&
+             payload.size() <= 20 &&
+             (
+               (entityType == 'book' &&
+                'bookId' in payload &&
+                payload.bookId is string &&
+                payload.bookId.size() >= 1 &&
+                payload.bookId.size() <= 48 &&
+                !('subTopics' in payload)) ||
+               (entityType == 'chapter' &&
+                'chapterId' in payload &&
+                payload.chapterId is string &&
+                payload.chapterId.size() >= 1 &&
+                payload.chapterId.size() <= 48 &&
+                !('subTopics' in payload)) ||
+               (entityType == 'topic' &&
+                'topicId' in payload &&
+                payload.topicId is string &&
+                payload.topicId.size() >= 1 &&
+                payload.topicId.size() <= 48 &&
+                (!('subTopics' in payload) ||
+                 (payload.subTopics is list && payload.subTopics.size() <= 100)))
+             ) &&
+             isValidOptionalMapString(payload, 'bookId', 0, 48) &&
+             isValidOptionalMapString(payload, 'chapterId', 0, 48) &&
+             isValidOptionalMapString(payload, 'topicId', 0, 48) &&
+             isValidOptionalMapString(payload, 'courseId', 0, 48) &&
+             isValidOptionalMapString(payload, 'subjectId', 0, 48) &&
+             isValidOptionalMapString(payload, 'sourceFileId', 0, 48) &&
+             isValidOptionalMapString(payload, 'bookName', 0, 500) &&
+             isValidOptionalMapString(payload, 'courseName', 0, 200) &&
+             isValidOptionalMapString(payload, 'subjectName', 0, 200) &&
+             isValidOptionalMapString(payload, 'author', 0, 300) &&
+             isValidOptionalMapString(payload, 'publisher', 0, 300) &&
+             isValidOptionalMapNonNegNumber(payload, 'totalPages', 100000) &&
+             isValidOptionalMapNonNegNumber(payload, 'totalChapters', 10000) &&
+             isValidOptionalMapNonNegNumber(payload, 'totalTopics', 100000) &&
+             isValidOptionalMapString(payload, 'verificationStatus', 0, 64) &&
+             isValidOptionalMapString(payload, 'status', 0, 64) &&
+             isValidOptionalMapString(payload, 'chapterNo', 0, 64) &&
+             isValidOptionalMapString(payload, 'chapterName', 0, 2500) &&
+             isValidOptionalMapString(payload, 'pageNumber', 0, 64) &&
+             isValidOptionalMapNonNegNumber(payload, 'topicCount', 10000) &&
+             isValidOptionalMapString(payload, 'verification', 0, 64) &&
+             isValidOptionalMapString(payload, 'topicNo', 0, 64) &&
+             isValidOptionalMapString(payload, 'topicName', 0, 2500) &&
+             isValidOptionalMapString(payload, 'sourceReference', 0, 1000);
+    }
+
+    function isValidCurriculumEdit(itemId, data) {
+      return itemId.size() >= 1 &&
+             itemId.size() <= 48 &&
+             hasOnlyAllowedFields([
+               'itemId', 'entityType', 'data',
+               'updatedByUid', 'updatedByEmail', 'updatedAt'
+             ]) &&
+             hasRequiredFields([
+               'itemId', 'entityType', 'data',
+               'updatedByUid', 'updatedByEmail', 'updatedAt'
+             ]) &&
+             validStringLength('itemId', 1, 48) &&
+             data.itemId == itemId &&
+             data.entityType is string &&
+             data.entityType in ['book', 'chapter', 'topic'] &&
+             (resource == null || data.entityType == resource.data.entityType) &&
+             isValidCurriculumPayload(data.entityType, data.data) &&
+             isValidOverrideMeta(data);
     }
 
     function isValidAuditLog(changeId, data) {
@@ -310,6 +414,13 @@ service cloud.firestore {
     match /session_edits/{classId} {
       allow read: if true;
       allow create, update: if isSignedIn() && isValidSessionEdit(classId, request.resource.data);
+      allow delete: if false;
+    }
+
+    // Per-item curriculum edits/additions (books, chapters, topics + subTopics) keyed by itemId
+    match /curriculum_edits/{itemId} {
+      allow read: if true;
+      allow create, update: if isSignedIn() && isValidCurriculumEdit(itemId, request.resource.data);
       allow delete: if false;
     }
 

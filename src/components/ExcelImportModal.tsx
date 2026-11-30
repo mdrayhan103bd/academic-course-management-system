@@ -38,6 +38,7 @@ export default function ExcelImportModal({
   const hasChanges =
     preview &&
     (preview.changedSessions.length > 0 ||
+      preview.changedTopics.length > 0 ||
       preview.updatedAvailability ||
       preview.updatedDistribution ||
       preview.updatedShortCourses ||
@@ -78,7 +79,7 @@ export default function ExcelImportModal({
               {loading ? 'Analyzing Excel worksheets...' : 'Click to select an .xlsx file'}
             </div>
             <div className="text-slate-500 mt-1">
-              Supports: <code>19. Class Sessions</code>, <code>08. Teacher Availability</code>, <code>12. Class Distribution</code>, <code>18. Short Course Management</code>, <code>04. Course Database</code>, <code>29. Holiday Database</code>
+              Supports: <code>19. Class Sessions</code>, <code>10. Table of Contents</code> (Topics & Sub-Topics), <code>08. Teacher Availability</code>, <code>12. Class Distribution</code>, <code>18. Short Course Management</code>, <code>04. Course Database</code>, <code>29. Holiday Database</code>
             </div>
             <input
               type="file"
@@ -105,8 +106,8 @@ export default function ExcelImportModal({
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {[
-                  ['Sessions Updated', preview.summary.sessionsChanged],
-                  ['Sessions Added', preview.summary.sessionsAdded],
+                  ['Sessions Updated / Added', `${preview.summary.sessionsChanged} / ${preview.summary.sessionsAdded}`],
+                  ['Topics & Sub-Topics Changed', preview.summary.topicsChanged],
                   ['Teacher Availability Rows', preview.summary.availabilityChanged],
                   ['Distribution Rows', preview.summary.distributionChanged],
                   ['Courses Updated', preview.summary.coursesChanged],

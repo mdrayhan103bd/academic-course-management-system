@@ -127,6 +127,29 @@ export interface Book {
   status: string;
 }
 
+export interface SubTopic {
+  subTopicId: string;
+  title: string;
+  pageNumber?: string;
+  notes?: string;
+  completed?: boolean;
+  assignedSessionId?: string;
+}
+
+export interface TopicItem {
+  topicId: string;
+  chapterId: string;
+  bookId: string;
+  courseId: string;
+  subjectId: string;
+  topicNo: string;
+  topicName: string;
+  pageNumber: string;
+  sourceReference: string;
+  verification: string;
+  subTopics?: SubTopic[];
+}
+
 export interface Chapter {
   chapterId: string;
   bookId: string;
@@ -157,6 +180,7 @@ export interface TocEntry {
   pageNumber: string;
   sourceReference: string;
   verification: string;
+  subTopics?: SubTopic[];
 }
 
 export interface ClassDistribution {
@@ -272,7 +296,7 @@ export interface AcademicDB {
   availability: TeacherAvailability[];
   books: Book[];
   chapters: Chapter[];
-  topics: { topicId: string; chapterId: string; bookId: string; courseId: string; subjectId: string; topicNo: string; topicName: string; pageNumber: string; sourceReference: string; verification: string }[];
+  topics: TopicItem[];
   tocEntries: TocEntry[];
   classDistribution: ClassDistribution[];
   rooms: Room[];

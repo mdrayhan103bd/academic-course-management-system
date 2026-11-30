@@ -45,7 +45,7 @@ export default function DashboardTab({
   setFRoom: (v: string) => void;
   fStatus: string;
   setFStatus: (v: string) => void;
-  onNavigate: (tab: 'daily' | 'weekly' | 'sessions' | 'distribution' | 'teachers' | 'toc' | 'short' | 'setup' | 'conflicts') => void;
+  onNavigate: (tab: 'daily' | 'weekly' | 'sessions' | 'distribution' | 'teachers' | 'content' | 'toc' | 'short' | 'setup' | 'conflicts') => void;
 }) {
   const [reportCourseId, setReportCourseId] = useState('C01');
 
@@ -133,6 +133,12 @@ export default function DashboardTab({
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-[#1B365D] hover:bg-sky-50 text-xs font-bold shadow-xs"
             >
               <Printer className="w-4 h-4" /> Daily Schedule & A4 Print
+            </button>
+            <button
+              onClick={() => onNavigate('content')}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-400/20 border border-sky-200/30 text-white hover:bg-sky-400/30 text-xs font-bold"
+            >
+              <BookOpen className="w-4 h-4" /> Course Content Manager
             </button>
           </div>
         </div>
@@ -257,12 +263,12 @@ export default function DashboardTab({
             target: 'short' as const
           },
           {
-            label: 'Books / TOC Topics',
+            label: 'Course Content & Books',
             val: `${db.books.length} / ${db.topics.length}`,
-            sub: `${db.chapters.length} Extracted Chapters`,
+            sub: `${db.chapters.length} Chapters • Topics & Sub-Topics`,
             icon: <BookOpen className="w-5 h-5 text-sky-700" />,
             bg: 'bg-sky-50',
-            target: 'toc' as const
+            target: 'content' as const
           }
         ].map((card, i) => (
           <button

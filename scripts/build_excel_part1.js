@@ -99,8 +99,8 @@ function buildPart1(wb, db) {
     [1, 'Total Courses (মোট কোর্স)', `=COUNTA('04. Course Database'!A5:A11)`, COLORS.NAVY],
     [3, 'Total Teachers (শিক্ষক)', `=COUNTA('06. Teacher Database'!A5:A20)`, COLORS.NAVY],
     [5, 'Total Subjects (বিষয়)', `=COUNTA('05. Subject Database'!A5:A44)`, COLORS.NAVY],
-    [9, 'Total Books (বই)', `=COUNTA('09. Book Database'!A14:A57)`, COLORS.SLATE],
-    [12, 'Chapters / Topics', `=COUNTA('11. Chapter & Topic Database'!A5:A643)&" / "&COUNTA('10. Table of Contents'!A5:A897)`, COLORS.SLATE]
+    [9, 'Total Books (বই)', `=COUNTA('09. Book Database'!A15:A${14 + db.books.length})`, COLORS.SLATE],
+    [12, 'Chapters / Topics', `=COUNTA('11. Chapter & Topic Database'!A5:A${4 + db.chapters.length})&" / "&COUNTA('10. Table of Contents'!A5:A${4 + Math.max(db.tocEntries.length, db.topics.length)})`, COLORS.SLATE]
   ];
   ws01.getRow(8).height = 18;
   ws01.getRow(9).height = 24;
@@ -538,10 +538,9 @@ function buildPart1(wb, db) {
     r.getCell(3).value = s.subjectName;
     r.getCell(4).value = { formula: `=IFERROR(INDEX('04. Course Database'!$B$5:$B$11,MATCH(B${rNum},'04. Course Database'!$A$5:$A$11,0)),"")` };
     r.getCell(5).value = s.subjectGroup;
-    r.getCell(6).value = { formula: `=COUNTIF('09. Book Database'!$E$14:$E$57,A${rNum})` };
-    r.getCell(7).value = { formula: `=COUNTIF('11. Chapter & Topic Database'!$D$5:$D$643,A${rNum})` };
-    r.getCell(8).value = { formula: `=COUNTIF('11. Chapter & Topic Database'!$D$5:$D$643,A${rNum})` }; // Or topic count via SUMIF
-    r.getCell(8).value = { formula: `=SUMIF('11. Chapter & Topic Database'!$D$5:$D$643,A${rNum},'11. Chapter & Topic Database'!$G$5:$G$643)` };
+    r.getCell(6).value = { formula: `=COUNTIF('09. Book Database'!$E$15:$E$${14 + db.books.length},A${rNum})` };
+    r.getCell(7).value = { formula: `=COUNTIF('11. Chapter & Topic Database'!$D$5:$D$${4 + db.chapters.length},A${rNum})` };
+    r.getCell(8).value = { formula: `=SUMIF('11. Chapter & Topic Database'!$D$5:$D$${4 + db.chapters.length},A${rNum},'11. Chapter & Topic Database'!$G$5:$G$${4 + db.chapters.length})` };
     r.getCell(9).value = { formula: `=COUNTIFS(${SESS}!$C$5:$C$${SESS_MAX_ROW},A${rNum},${SESS}!$S$5:$S$${SESS_MAX_ROW},"<>Cancelled")` };
     r.getCell(10).value = { formula: `=COUNTIFS(${SESS}!$C$5:$C$${SESS_MAX_ROW},A${rNum},${SESS}!$S$5:$S$${SESS_MAX_ROW},"Completed")` };
     r.getCell(11).value = { formula: `=MAX(0,I${rNum}-J${rNum})` };
@@ -768,36 +767,91 @@ function buildPart1(wb, db) {
   addStatusCF(ws09, `O15:O${14 + db.books.length}`);
 
   // =========================================================================
-  // 10. TABLE OF CONTENTS (893 Complete Raw-Preserved TOC Rows)
+  // 10. TABLE OF CONTENTS (Complete TOC Rows + Sub-Topics + Day/Teacher Link)
   // =========================================================================
-  const ws10 = wb.addWorksheet('10. Table of Contents', { properties: { tabColor: { argb: '0369A1' } } });
-  addBanner(ws10, '10. COMPLETE EXTRACTED TABLE OF CONTENTS (পূর্ণাঙ্গ সূচিপত্র)', `tblTOC — ${db.tocEntries.length} Topics preserved in original order from all 5 Word (.docx) files (No duplicates removed)`, 15);
-  setColWidths(ws10, [10, 10, 28, 34, 16, 22, 11, 14, 38, 11, 13, 44, 13, 30, 13]);
+  const topicById10 = new Map((db.topics || []).map(tp => [tp.topicId, tp]));
+  const chapById10 = new Map((db.chapters || []).map(ch => [ch.chapterId, ch]));
+  const bookById10 = new Map((db.books || []).map(bk => [bk.bookId, bk]));
+  const tocIds = new Set(db.tocEntries.map(t => t.topicId));
+  const combinedTocRows = db.tocEntries.map(t => {
+    const liveTp = topicById10.get(t.topicId);
+    const liveCh = chapById10.get(t.chapterId);
+    const liveBk = bookById10.get(t.bookId);
+    return {
+      ...t,
+      bookName: liveBk?.bookName || t.bookName,
+      chapterNo: liveCh?.chapterNo || t.chapterNo,
+      chapterName: liveCh?.chapterName || t.chapterName,
+      topicNo: liveTp?.topicNo || t.topicNo,
+      topicName: liveTp?.topicName || t.topicName,
+      pageNumber: liveTp?.pageNumber || t.pageNumber,
+      verification: liveTp?.verification || t.verification,
+      subTopics: liveTp?.subTopics || t.subTopics || []
+    };
+  });
+  for (const tp of db.topics || []) {
+    if (!tocIds.has(tp.topicId)) {
+      const ch = chapById10.get(tp.chapterId);
+      const bk = bookById10.get(tp.bookId);
+      combinedTocRows.push({
+        fileId: bk?.sourceFileId || 'WEB-ADDED',
+        bookId: tp.bookId,
+        fileName: 'Course Content Manager (Web)',
+        bookName: bk?.bookName || tp.bookId,
+        courseId: tp.courseId,
+        courseName: bk?.courseName || tp.courseId,
+        subjectName: bk?.subjectName || tp.subjectId,
+        sectionName: ch?.chapterName || '',
+        chapterId: tp.chapterId,
+        chapterNo: ch?.chapterNo || '',
+        chapterName: ch?.chapterName || '',
+        topicId: tp.topicId,
+        topicNo: tp.topicNo,
+        topicName: tp.topicName,
+        pageNumber: tp.pageNumber,
+        sourceReference: tp.sourceReference,
+        verification: tp.verification,
+        subTopics: tp.subTopics || []
+      });
+    }
+  }
 
-  const c10Hdrs = ['File ID', 'Book ID', 'File Name', 'Book Name', 'Course Name', 'Subject Name', 'Chapter ID', 'Chapter No.', 'Chapter Name', 'Topic ID', 'Topic No.', 'Topic Name', 'Page Number', 'Source Reference', 'Verification'];
+  const ws10 = wb.addWorksheet('10. Table of Contents', { properties: { tabColor: { argb: '0369A1' } } });
+  addBanner(ws10, '10. COMPLETE EXTRACTED TABLE OF CONTENTS & SUB-TOPICS (পূর্ণাঙ্গ সূচিপত্র ও সাব-টপিক)', `tblTOC — ${combinedTocRows.length} Topics with Sub-Topics & live Scheduled Date / Teacher lookup from Class Sessions`, 19);
+  setColWidths(ws10, [10, 10, 28, 34, 16, 22, 11, 14, 38, 11, 13, 44, 13, 30, 13, 38, 14, 15, 22]);
+
+  const c10Hdrs = ['File ID', 'Book ID', 'File Name', 'Book Name', 'Course Name', 'Subject Name', 'Chapter ID', 'Chapter No.', 'Chapter Name', 'Topic ID', 'Topic No.', 'Topic Name', 'Page Number', 'Source Reference', 'Verification', 'Sub-Topics', 'Scheduled Classes', 'Scheduled Date', 'Assigned Teacher'];
   c10Hdrs.forEach((h, i) => { ws10.getRow(4).getCell(i + 1).value = h; });
   styleTableHeader(ws10.getRow(4), c10Hdrs.length);
 
-  db.tocEntries.forEach((t, idx) => {
-    const r = ws10.getRow(5 + idx);
+  combinedTocRows.forEach((t, idx) => {
+    const rNum = 5 + idx;
+    const r = ws10.getRow(rNum);
     r.height = 20;
-    const vals = [t.fileId, t.bookId, t.fileName, t.bookName, t.courseName, t.subjectName, t.chapterId, t.chapterNo, t.chapterName, t.topicId, t.topicNo, t.topicName, t.pageNumber, t.sourceReference, t.verification];
+    const subText = (t.subTopics || []).map((st, sIdx) => `${sIdx + 1}. ${st.title}${st.completed ? ' [Done]' : ''}`).join(' | ');
+    const vals = [t.fileId, t.bookId, t.fileName, t.bookName, t.courseName, t.subjectName, t.chapterId, t.chapterNo, t.chapterName, t.topicId, t.topicNo, t.topicName, t.pageNumber, t.sourceReference, t.verification, subText];
     vals.forEach((v, ci) => {
       r.getCell(ci + 1).value = v;
-      styleDataCell(r.getCell(ci + 1), { align: [0, 1, 6, 7, 9, 10, 12, 14].includes(ci) ? 'center' : 'left', alt: idx % 2 === 1 });
+      styleDataCell(r.getCell(ci + 1), { isInput: [7, 8, 10, 11, 12, 14, 15].includes(ci), align: [0, 1, 6, 7, 9, 10, 12, 14].includes(ci) ? 'center' : 'left', alt: idx % 2 === 1 });
     });
+    r.getCell(17).value = { formula: `=COUNTIFS(${SESS}!$G$5:$G$${SESS_MAX_ROW},J${rNum},${SESS}!$S$5:$S$${SESS_MAX_ROW},"<>Cancelled")` };
+    r.getCell(18).value = { formula: `=IFERROR(INDEX(${SESS}!$I$5:$I$${SESS_MAX_ROW},MATCH(J${rNum},${SESS}!$G$5:$G$${SESS_MAX_ROW},0)),IFERROR(INDEX(${SESS}!$I$5:$I$${SESS_MAX_ROW},MATCH(G${rNum},${SESS}!$F$5:$F$${SESS_MAX_ROW},0)),"Not Assigned"))` };
+    r.getCell(19).value = { formula: `=IFERROR(INDEX(${SESS}!$AA$5:$AA$${SESS_MAX_ROW},MATCH(J${rNum},${SESS}!$G$5:$G$${SESS_MAX_ROW},0)),IFERROR(INDEX(${SESS}!$AA$5:$AA$${SESS_MAX_ROW},MATCH(G${rNum},${SESS}!$F$5:$F$${SESS_MAX_ROW},0)),"—"))` };
+    styleDataCell(r.getCell(17), { isFormula: true, align: 'center', numFmt: '#,##0', alt: idx % 2 === 1 });
+    styleDataCell(r.getCell(18), { isFormula: true, align: 'center', numFmt: 'yyyy-mm-dd', alt: idx % 2 === 1 });
+    styleDataCell(r.getCell(19), { isFormula: true, align: 'left', alt: idx % 2 === 1 });
   });
-  addExcelTable(ws10, 'tblTOC', 4, c10Hdrs, db.tocEntries.length);
-  addStatusCF(ws10, `O5:O${4 + db.tocEntries.length}`);
+  addExcelTable(ws10, 'tblTOC', 4, c10Hdrs, combinedTocRows.length);
+  addStatusCF(ws10, `O5:O${4 + combinedTocRows.length}`);
 
   // =========================================================================
-  // 11. CHAPTER & TOPIC DATABASE (639 Chapters connected to Class Sessions)
+  // 11. CHAPTER & TOPIC DATABASE (Chapters connected to Class Sessions & Teacher)
   // =========================================================================
   const ws11 = wb.addWorksheet('11. Chapter & Topic Database', { properties: { tabColor: { argb: '0369A1' } } });
-  addBanner(ws11, '11. CHAPTER & TOPIC PROGRESS DATABASE (অধ্যায় ও টপিক অগ্রগতি)', `tblChapters — ${db.chapters.length} Chapters linked to Book ID, Subject ID & live Class Sessions progress`, 14);
-  setColWidths(ws11, [12, 10, 10, 11, 14, 44, 11, 13, 13, 12, 12, 13, 14, 13]);
+  addBanner(ws11, '11. CHAPTER & TOPIC PROGRESS DATABASE (অধ্যায় ও টপিক অগ্রগতি)', `tblChapters — ${db.chapters.length} Chapters linked to Book ID, Subject ID, Scheduled Date & Teacher`, 16);
+  setColWidths(ws11, [12, 10, 10, 11, 14, 44, 11, 13, 13, 12, 12, 13, 14, 13, 15, 22]);
 
-  const c11Hdrs = ['Chapter ID', 'Book ID', 'Course ID', 'Subject ID', 'Chapter No.', 'Chapter Name', 'Topics Count', 'Page Number', 'Planned Classes', 'Completed', 'Remaining', 'Completion %', 'Status', 'Verification'];
+  const c11Hdrs = ['Chapter ID', 'Book ID', 'Course ID', 'Subject ID', 'Chapter No.', 'Chapter Name', 'Topics Count', 'Page Number', 'Planned Classes', 'Completed', 'Remaining', 'Completion %', 'Status', 'Verification', 'First Scheduled Date', 'Assigned Teacher'];
   c11Hdrs.forEach((h, i) => { ws11.getRow(4).getCell(i + 1).value = h; });
   styleTableHeader(ws11.getRow(4), c11Hdrs.length);
 
@@ -819,11 +873,13 @@ function buildPart1(wb, db) {
     r.getCell(12).value = { formula: `=IFERROR(J${rNum}/I${rNum},0)` };
     r.getCell(13).value = { formula: `=IF(I${rNum}=0,"Not Started",IF(J${rNum}=0,"Not Started",IF(J${rNum}>=I${rNum},"Completed","In Progress")))` };
     r.getCell(14).value = ch.verification;
+    r.getCell(15).value = { formula: `=IFERROR(INDEX(${SESS}!$I$5:$I$${SESS_MAX_ROW},MATCH(A${rNum},${SESS}!$F$5:$F$${SESS_MAX_ROW},0)),"Not Assigned")` };
+    r.getCell(16).value = { formula: `=IFERROR(INDEX(${SESS}!$AA$5:$AA$${SESS_MAX_ROW},MATCH(A${rNum},${SESS}!$F$5:$F$${SESS_MAX_ROW},0)),"—")` };
 
-    for (let col = 1; col <= 14; col++) {
-      const isF = [9, 10, 11, 12, 13].includes(col);
-      const fmt = col === 12 ? '0.0%' : ([7, 9, 10, 11].includes(col) ? '#,##0' : null);
-      styleDataCell(r.getCell(col), { isFormula: isF, align: col === 6 ? 'left' : 'center', numFmt: fmt, alt: idx % 2 === 1 });
+    for (let col = 1; col <= 16; col++) {
+      const isF = [9, 10, 11, 12, 13, 15, 16].includes(col);
+      const fmt = col === 12 ? '0.0%' : col === 15 ? 'yyyy-mm-dd' : ([7, 9, 10, 11].includes(col) ? '#,##0' : null);
+      styleDataCell(r.getCell(col), { isFormula: isF, isInput: [5, 6, 8, 14].includes(col), align: col === 6 || col === 16 ? 'left' : 'center', numFmt: fmt, alt: idx % 2 === 1 });
     }
   });
   addExcelTable(ws11, 'tblChapters', 4, c11Hdrs, db.chapters.length);

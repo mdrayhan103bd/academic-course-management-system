@@ -8,13 +8,16 @@ import {
   Course,
   Holiday,
   ShortCourseSession,
-  TeacherAvailability
+  SubTopic,
+  TeacherAvailability,
+  TopicItem
 } from './types';
 
 export interface ExcelImportPreview {
   fileName: string;
   sheetsFound: string[];
   changedSessions: ClassSession[];
+  changedTopics: TopicItem[];
   updatedAvailability: TeacherAvailability[] | null;
   updatedDistribution: ClassDistribution[] | null;
   updatedShortCourses: ShortCourseSession[] | null;
@@ -23,6 +26,7 @@ export interface ExcelImportPreview {
   summary: {
     sessionsChanged: number;
     sessionsAdded: number;
+    topicsChanged: number;
     availabilityChanged: number;
     distributionChanged: number;
     shortCoursesCount: number | null;
@@ -258,16 +262,66 @@ export async function exportAcademicWorkbookXlsx(db: AcademicDB) {
     [12, 14, 28, 18, 14, 34]
   );
 
-  // TOC Snapshot
+  // TOC & Course Content Snapshot (includes Sub-Topics, Scheduled Date & Teacher)
+  const sessionsByTopicExport = new Map<string, ClassSession[]>();
+  const sessionsByChapExport = new Map<string, ClassSession[]>();
+  for (const s of db.classSessions) {
+    if (s.classStatus === 'Cancelled') continue;
+    if (s.topicId && s.topicId !== 'PENDING') {
+      if (!sessionsByTopicExport.has(s.topicId)) sessionsByTopicExport.set(s.topicId, []);
+      sessionsByTopicExport.get(s.topicId)!.push(s);
+    }
+    if (s.chapterId && s.chapterId !== 'PENDING') {
+      if (!sessionsByChapExport.has(s.chapterId)) sessionsByChapExport.set(s.chapterId, []);
+      sessionsByChapExport.get(s.chapterId)!.push(s);
+    }
+  }
+  const chapMapExport = new Map(db.chapters.map(c => [c.chapterId, c]));
+  const topicLiveMapExport = new Map(db.topics.map(t => [t.topicId, t]));
+  const seenTocTopicIds = new Set<string>();
+  const tocExportRows: (string | number)[][] = db.tocEntries.map(t => {
+    seenTocTopicIds.add(t.topicId);
+    const liveTp = topicLiveMapExport.get(t.topicId);
+    const liveCh = chapMapExport.get(t.chapterId);
+    const subs = liveTp?.subTopics || t.subTopics || [];
+    const subStr = subs.map((st, i) => `${i + 1}. ${st.title}${st.completed ? ' [Done]' : ''}`).join(' | ');
+    const sess = sessionsByTopicExport.get(t.topicId) || sessionsByChapExport.get(t.chapterId) || [];
+    const datesStr = sess.map(s => `${s.scheduledDate} (${s.periodId})`).join(', ') || 'Not Assigned';
+    const teachStr = Array.from(new Set(sess.map(s => tMap.get(s.teacherId) || s.teacherId))).join(', ') || '—';
+    return [
+      t.topicId, t.fileId, t.bookId, t.courseName, t.subjectName, t.chapterId,
+      liveCh?.chapterNo || t.chapterNo, liveCh?.chapterName || t.chapterName,
+      liveTp?.topicNo || t.topicNo, liveTp?.topicName || t.topicName,
+      liveTp?.pageNumber || t.pageNumber, liveTp?.verification || t.verification,
+      subStr, sess.length, datesStr, teachStr
+    ];
+  });
+  for (const tp of db.topics) {
+    if (seenTocTopicIds.has(tp.topicId)) continue;
+    const bk = db.books.find(b => b.bookId === tp.bookId);
+    const ch = chapMapExport.get(tp.chapterId);
+    const subStr = (tp.subTopics || []).map((st, i) => `${i + 1}. ${st.title}${st.completed ? ' [Done]' : ''}`).join(' | ');
+    const sess = sessionsByTopicExport.get(tp.topicId) || sessionsByChapExport.get(tp.chapterId) || [];
+    const datesStr = sess.map(s => `${s.scheduledDate} (${s.periodId})`).join(', ') || 'Not Assigned';
+    const teachStr = Array.from(new Set(sess.map(s => tMap.get(s.teacherId) || s.teacherId))).join(', ') || '—';
+    tocExportRows.push([
+      tp.topicId, bk?.sourceFileId || 'WEB-ADDED', tp.bookId,
+      cMap.get(tp.courseId) || tp.courseId, sMap.get(tp.subjectId) || bk?.subjectName || tp.subjectId,
+      tp.chapterId, ch?.chapterNo || '', ch?.chapterName || '',
+      tp.topicNo, tp.topicName, tp.pageNumber, tp.verification,
+      subStr, sess.length, datesStr, teachStr
+    ]);
+  }
   addStyledSheet(
     wb,
     '10. Table of Contents',
-    ['Topic ID', 'File ID', 'Book ID', 'Course Name', 'Subject Name', 'Chapter No', 'Chapter Name', 'Topic No', 'Topic Name', 'Page Number', 'Verification'],
-    db.tocEntries.map(t => [
-      t.topicId, t.fileId, t.bookId, t.courseName, t.subjectName,
-      t.chapterNo, t.chapterName, t.topicNo, t.topicName, t.pageNumber, t.verification
-    ]),
-    [11, 10, 10, 16, 22, 12, 28, 10, 36, 13, 14]
+    [
+      'Topic ID', 'File ID', 'Book ID', 'Course Name', 'Subject Name', 'Chapter ID',
+      'Chapter No', 'Chapter Name', 'Topic No', 'Topic Name', 'Page Number',
+      'Verification', 'Sub-Topics', 'Scheduled Classes', 'Scheduled Dates', 'Assigned Teachers'
+    ],
+    tocExportRows,
+    [11, 10, 10, 16, 22, 11, 12, 28, 12, 36, 13, 14, 38, 14, 24, 22]
   );
 
   // Rooms + Audit Log
@@ -362,6 +416,7 @@ export async function parseExcelWorkbookImport(
   const sheetsFound = wb.worksheets.map(s => s.name);
   const warnings: string[] = [];
   const changedSessions: ClassSession[] = [];
+  const changedTopics: TopicItem[] = [];
   let sessionsAdded = 0;
   let updatedAvailability: TeacherAvailability[] | null = null;
   let availabilityChanged = 0;
@@ -389,6 +444,9 @@ export async function parseExcelWorkbookImport(
         if (!classId || !classId.startsWith('CLS-')) continue;
 
         const existing = sessMap.get(classId);
+        const rawBookId = getCol(cols, row, ['book id']) || existing?.bookId || 'BK-009';
+        const rawChapterId = getCol(cols, row, ['chapter id']) || existing?.chapterId || 'CHP-0076';
+        const rawTopicId = getCol(cols, row, ['topic id']) || existing?.topicId || 'TOP-0105';
         const rawDate = getCol(cols, row, ['scheduled date', 'date']);
         const rawPeriod = getCol(cols, row, ['period id', 'period']);
         const rawTeacherId = getCol(cols, row, ['teacher id']);
@@ -412,6 +470,9 @@ export async function parseExcelWorkbookImport(
             nextPeriod !== existing.periodId ||
             teacherId !== existing.teacherId ||
             roomId !== existing.roomId ||
+            rawBookId !== existing.bookId ||
+            rawChapterId !== existing.chapterId ||
+            rawTopicId !== existing.topicId ||
             classStatus !== existing.classStatus ||
             remarks !== (existing.remarks || '') ||
             completionDate !== (existing.completionDate || '');
@@ -419,6 +480,9 @@ export async function parseExcelWorkbookImport(
           if (modified) {
             changedSessions.push({
               ...existing,
+              bookId: rawBookId,
+              chapterId: rawChapterId,
+              topicId: rawTopicId,
               scheduledDate: nextDate,
               periodId: nextPeriod,
               startTime: pObj?.startDisplay || existing.startTime,
@@ -621,8 +685,89 @@ export async function parseExcelWorkbookImport(
     }
   }
 
+  // 7. Parse Table of Contents / Course Content Topics & Sub-Topics sheet
+  const wsToc = wb.worksheets.find(s => s.name.toLowerCase().includes('table of contents'));
+  if (wsToc) {
+    const hIdx = findHeaderRowIndex(wsToc, ['topic id', 'topic name']);
+    if (hIdx > 0) {
+      const cols = mapColumns(wsToc.getRow(hIdx));
+      const existingTopicMap = new Map(currentDb.topics.map(t => [t.topicId, t]));
+      const bookLookup = new Map(currentDb.books.map(b => [b.bookId, b]));
+      for (let r = hIdx + 1; r <= wsToc.rowCount; r++) {
+        const row = wsToc.getRow(r);
+        const topicId = getCol(cols, row, ['topic id']);
+        if (!topicId || !topicId.startsWith('TOP-')) continue;
+        const rawTopicName = getCol(cols, row, ['topic name']);
+        if (!rawTopicName) continue;
+        const rawTopicNo = getCol(cols, row, ['topic no', 'topic no.']);
+        const rawPage = getCol(cols, row, ['page number']);
+        const rawVer = getCol(cols, row, ['verification']) || 'Verified';
+        const rawSubStr = getCol(cols, row, ['sub-topics', 'sub topics']);
+        const parsedSubs: SubTopic[] = rawSubStr
+          ? rawSubStr
+              .split('|')
+              .map(s => s.trim())
+              .filter(Boolean)
+              .map((entry, idx) => {
+                const done = entry.endsWith('[Done]');
+                const cleaned = entry
+                  .replace(/\[Done\]$/i, '')
+                  .replace(/^\d+\.\s*/, '')
+                  .trim();
+                return {
+                  subTopicId: `ST-IMP-${topicId}-${idx + 1}`,
+                  title: cleaned,
+                  completed: done
+                };
+              })
+          : [];
+
+        const existing = existingTopicMap.get(topicId);
+        if (existing) {
+          const prevSubNorm = (existing.subTopics || []).map(s => `${s.title}|${Boolean(s.completed)}`).join(';');
+          const nextSubNorm = parsedSubs.map(s => `${s.title}|${Boolean(s.completed)}`).join(';');
+          const hasSubCol = Boolean(cols['sub-topics'] || cols['sub topics']);
+          const nextSubs = hasSubCol ? parsedSubs : existing.subTopics || [];
+          const changed =
+            rawTopicName !== existing.topicName ||
+            (rawTopicNo && rawTopicNo !== existing.topicNo) ||
+            (rawPage && rawPage !== existing.pageNumber) ||
+            rawVer !== existing.verification ||
+            (hasSubCol && nextSubNorm !== prevSubNorm);
+          if (changed) {
+            changedTopics.push({
+              ...existing,
+              topicNo: rawTopicNo || existing.topicNo,
+              topicName: rawTopicName,
+              pageNumber: rawPage || existing.pageNumber,
+              verification: rawVer,
+              subTopics: nextSubs
+            });
+          }
+        } else {
+          const bookId = getCol(cols, row, ['book id']) || 'BK-009';
+          const bk = bookLookup.get(bookId);
+          changedTopics.push({
+            topicId,
+            chapterId: getCol(cols, row, ['chapter id']) || 'CHP-0001',
+            bookId,
+            courseId: bk?.courseId || 'C01',
+            subjectId: bk?.subjectId || 'SUB-01',
+            topicNo: rawTopicNo || '1',
+            topicName: rawTopicName,
+            pageNumber: rawPage || '-',
+            sourceReference: `Imported from ${file.name}`,
+            verification: rawVer,
+            subTopics: parsedSubs
+          });
+        }
+      }
+    }
+  }
+
   if (
     changedSessions.length === 0 &&
+    changedTopics.length === 0 &&
     !updatedAvailability &&
     !updatedDistribution &&
     !updatedShortCourses &&
@@ -636,6 +781,7 @@ export async function parseExcelWorkbookImport(
     fileName: file.name,
     sheetsFound,
     changedSessions,
+    changedTopics,
     updatedAvailability,
     updatedDistribution,
     updatedShortCourses,
@@ -644,6 +790,7 @@ export async function parseExcelWorkbookImport(
     summary: {
       sessionsChanged: changedSessions.length - sessionsAdded,
       sessionsAdded,
+      topicsChanged: changedTopics.length,
       availabilityChanged,
       distributionChanged,
       shortCoursesCount: updatedShortCourses ? updatedShortCourses.length : null,

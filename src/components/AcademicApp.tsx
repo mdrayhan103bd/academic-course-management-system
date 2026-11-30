@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   LayoutDashboard, Calendar, CalendarDays, ClipboardCheck, Layers,
-  Users, BookOpen, Building2, AlertTriangle, HelpCircle,
+  Users, BookOpen, BookMarked, Building2, AlertTriangle, HelpCircle,
   Download, Printer, RotateCcw, CheckCircle2, Search, ShieldAlert,
   Cloud, LogIn, LogOut, Lock, FileSpreadsheet, Upload, Sliders, Menu, X, Edit3
 } from 'lucide-react';
@@ -15,29 +15,36 @@ import {
   signOut,
   type User
 } from 'firebase/auth';
-import { AcademicDB, AvailCode, ClassSession, Course, Holiday, SetupConfig, Weekday } from '@/lib/types';
+import {
+  AcademicDB, AvailCode, Book, Chapter, ClassSession, Course, Holiday, SetupConfig, TopicItem, Weekday
+} from '@/lib/types';
 import { exportToCSV, exportToJSON, validateDatabase } from '@/lib/engine';
 import { exportAcademicWorkbookXlsx, exportSingleSheetXlsx, type ExcelImportPreview } from '@/lib/excelSync';
 import { auth, googleProvider } from '@/lib/firebase';
 import {
   appendAuditLogToCloud,
   applyBatchSessionEditsToCloud,
+  applyBatchTopicsToCloud,
   applyCloudStateToDb,
   type CloudSnapshotState,
   publishWorkbookSyncMeta,
   saveAvailabilityToCloud,
+  saveBookToCloud,
+  saveChapterToCloud,
   saveCoursesToCloud,
   saveDistributionToCloud,
   saveHolidaysToCloud,
   saveSessionEditToCloud,
   saveSetupToCloud,
   saveShortCoursesToCloud,
+  saveTopicToCloud,
   subscribeToCloudAcademicState
 } from '@/lib/firestoreSync';
 import ExcelImportModal from '@/components/ExcelImportModal';
 import SetupCoursesTab from '@/components/SetupCoursesTab';
 import DashboardTab from '@/components/DashboardTab';
 import DailyRoutineTab from '@/components/DailyRoutineTab';
+import CourseContentTab from '@/components/CourseContentTab';
 import SessionActionModal from '@/components/SessionActionModal';
 
 type TabKey =
@@ -47,6 +54,7 @@ type TabKey =
   | 'sessions'
   | 'distribution'
   | 'teachers'
+  | 'content'
   | 'toc'
   | 'short'
   | 'setup'
@@ -482,12 +490,161 @@ export default function AcademicApp({
     }
   };
 
+  const handleSaveBook = (book: Book, isNew: boolean) => {
+    const activeUser = requireSignedIn();
+    if (!activeUser) return;
+    updateDb(prev => ({
+      ...prev,
+      books: isNew ? [...prev.books, book] : prev.books.map(b => (b.bookId === book.bookId ? book : b)),
+      tocEntries: prev.tocEntries.map(t =>
+        t.bookId === book.bookId ? { ...t, bookName: book.bookName, subjectName: book.subjectName } : t
+      )
+    }));
+    saveBookToCloud(book, activeUser)
+      .then(() => showToast(`Saved book "${book.bookName}" to Cloud Firestore`))
+      .catch(err => setCloudMsg(`Save failed: ${err.message}`));
+  };
+
+  const handleSaveChapter = (chapter: Chapter, isNew: boolean) => {
+    const activeUser = requireSignedIn();
+    if (!activeUser) return;
+    updateDb(prev => {
+      const nextChapters = isNew
+        ? [...prev.chapters, chapter]
+        : prev.chapters.map(c => (c.chapterId === chapter.chapterId ? chapter : c));
+      return {
+        ...prev,
+        chapters: nextChapters,
+        books: prev.books.map(b =>
+          b.bookId === chapter.bookId
+            ? { ...b, totalChapters: nextChapters.filter(c => c.bookId === b.bookId).length }
+            : b
+        ),
+        tocEntries: prev.tocEntries.map(t =>
+          t.chapterId === chapter.chapterId
+            ? { ...t, chapterNo: chapter.chapterNo, chapterName: chapter.chapterName }
+            : t
+        )
+      };
+    });
+    saveChapterToCloud(chapter, activeUser)
+      .then(() => showToast(`Saved chapter "${chapter.chapterNo}" to Cloud Firestore`))
+      .catch(err => setCloudMsg(`Save failed: ${err.message}`));
+  };
+
+  const handleSaveTopic = (topic: TopicItem, isNew: boolean) => {
+    const activeUser = requireSignedIn();
+    if (!activeUser) return;
+    updateDb(prev => {
+      const nextTopics = isNew
+        ? [...prev.topics, topic]
+        : prev.topics.map(t => (t.topicId === topic.topicId ? topic : t));
+      const ch = prev.chapters.find(c => c.chapterId === topic.chapterId);
+      const bk = prev.books.find(b => b.bookId === topic.bookId);
+      const newTocRow = {
+        fileId: bk?.sourceFileId || 'WEB-ADDED',
+        bookId: topic.bookId,
+        fileName: 'Course Content Manager',
+        bookName: bk?.bookName || topic.bookId,
+        courseId: topic.courseId,
+        courseName: bk?.courseName || topic.courseId,
+        subjectName: bk?.subjectName || topic.subjectId,
+        sectionName: ch?.chapterName || '',
+        chapterId: topic.chapterId,
+        chapterNo: ch?.chapterNo || '',
+        chapterName: ch?.chapterName || '',
+        topicId: topic.topicId,
+        topicNo: topic.topicNo,
+        topicName: topic.topicName,
+        pageNumber: topic.pageNumber,
+        sourceReference: topic.sourceReference || 'Course Content Manager',
+        verification: topic.verification,
+        subTopics: topic.subTopics
+      };
+      const nextToc = isNew
+        ? [...prev.tocEntries, newTocRow]
+        : prev.tocEntries.map(t =>
+            t.topicId === topic.topicId
+              ? {
+                  ...t,
+                  topicNo: topic.topicNo,
+                  topicName: topic.topicName,
+                  pageNumber: topic.pageNumber,
+                  verification: topic.verification,
+                  subTopics: topic.subTopics
+                }
+              : t
+          );
+      return {
+        ...prev,
+        topics: nextTopics,
+        tocEntries: nextToc,
+        chapters: prev.chapters.map(c =>
+          c.chapterId === topic.chapterId
+            ? { ...c, topicCount: nextTopics.filter(t => t.chapterId === c.chapterId).length }
+            : c
+        ),
+        books: prev.books.map(b =>
+          b.bookId === topic.bookId
+            ? { ...b, totalTopics: nextTopics.filter(t => t.bookId === b.bookId).length }
+            : b
+        )
+      };
+    });
+    saveTopicToCloud(topic, activeUser)
+      .then(() => showToast(`Saved topic & sub-topics (${topic.topicId}) to Cloud Firestore`))
+      .catch(err => setCloudMsg(`Save failed: ${err.message}`));
+  };
+
+  const handleAssignSessionTopic = (classId: string, bookId: string, chapterId: string, topicId: string) => {
+    const activeUser = requireSignedIn();
+    if (!activeUser) return;
+    let updatedSession: ClassSession | null = null;
+    const today = new Date().toISOString().slice(0, 10);
+    updateDb(prev => {
+      const target = prev.classSessions.find(s => s.classId === classId);
+      if (!target) return prev;
+      updatedSession = {
+        ...target,
+        bookId,
+        chapterId,
+        topicId,
+        lastModifiedDate: today
+      };
+      return {
+        ...prev,
+        classSessions: prev.classSessions.map(s => (s.classId === classId ? updatedSession! : s)),
+        auditLog: [
+          {
+            changeId: `AUD-TPC-${Date.now()}`,
+            classId,
+            oldValue: `${target.topicId}`,
+            newValue: `${topicId} (${bookId})`,
+            changedField: 'Topic Link',
+            modifiedBy: activeUser.email || 'Web Admin',
+            modificationDate: today,
+            reason: 'Linked topic in Course Content Manager'
+          },
+          ...prev.auditLog
+        ]
+      };
+    });
+    if (updatedSession) {
+      saveSessionEditToCloud(updatedSession, activeUser)
+        .then(() => showToast(`Linked ${topicId} to session ${classId} in Cloud Firestore`))
+        .catch(err => setCloudMsg(`Save failed: ${err.message}`));
+    }
+  };
+
   const handleSaveSessionModal = (patch: {
     classId: string;
     scheduledDate: string;
     periodId: string;
     teacherId: string;
     roomId: string;
+    bookId: string;
+    chapterId: string;
+    topicId: string;
     classStatus: ClassSession['classStatus'];
     actualDuration: number;
     remarks: string;
@@ -514,6 +671,9 @@ export default function AcademicApp({
             endTime: pObj?.endDisplay || s.endTime,
             teacherId: patch.teacherId,
             roomId: patch.roomId,
+            bookId: patch.bookId || s.bookId,
+            chapterId: patch.chapterId || s.chapterId,
+            topicId: patch.topicId || s.topicId,
             classStatus: patch.classStatus,
             completionDate: patch.classStatus === 'Completed' ? today : s.completionDate,
             actualDuration: patch.actualDuration,
@@ -586,15 +746,58 @@ export default function AcademicApp({
     if (!activeUser) return;
 
     const changedMap = new Map(preview.changedSessions.map(s => [s.classId, s]));
+    const changedTopicMap = new Map(preview.changedTopics.map(t => [t.topicId, t]));
     updateDb(prev => {
       const existingIds = new Set(prev.classSessions.map(s => s.classId));
       const merged = prev.classSessions.map(s => changedMap.get(s.classId) || s);
       for (const s of preview.changedSessions) {
         if (!existingIds.has(s.classId)) merged.push(s);
       }
+
+      const existingTopicIds = new Set(prev.topics.map(t => t.topicId));
+      const mergedTopics = prev.topics.map(t => changedTopicMap.get(t.topicId) || t);
+      for (const tp of preview.changedTopics) {
+        if (!existingTopicIds.has(tp.topicId)) mergedTopics.push(tp);
+      }
+      const existingTocIds = new Set(prev.tocEntries.map(t => t.topicId));
+      const mergedToc = prev.tocEntries.map(t => {
+        const u = changedTopicMap.get(t.topicId);
+        return u
+          ? { ...t, topicNo: u.topicNo, topicName: u.topicName, pageNumber: u.pageNumber, verification: u.verification, subTopics: u.subTopics }
+          : t;
+      });
+      for (const tp of preview.changedTopics) {
+        if (!existingTocIds.has(tp.topicId)) {
+          const bk = prev.books.find(b => b.bookId === tp.bookId);
+          const ch = prev.chapters.find(c => c.chapterId === tp.chapterId);
+          mergedToc.push({
+            fileId: bk?.sourceFileId || 'EXCEL-IMPORT',
+            bookId: tp.bookId,
+            fileName: preview.fileName,
+            bookName: bk?.bookName || tp.bookId,
+            courseId: tp.courseId,
+            courseName: bk?.courseName || tp.courseId,
+            subjectName: bk?.subjectName || tp.subjectId,
+            sectionName: ch?.chapterName || '',
+            chapterId: tp.chapterId,
+            chapterNo: ch?.chapterNo || '',
+            chapterName: ch?.chapterName || '',
+            topicId: tp.topicId,
+            topicNo: tp.topicNo,
+            topicName: tp.topicName,
+            pageNumber: tp.pageNumber,
+            sourceReference: tp.sourceReference,
+            verification: tp.verification,
+            subTopics: tp.subTopics
+          });
+        }
+      }
+
       return {
         ...prev,
         classSessions: merged,
+        topics: mergedTopics,
+        tocEntries: mergedToc,
         availability: preview.updatedAvailability ?? prev.availability,
         classDistribution: preview.updatedDistribution ?? prev.classDistribution,
         shortCourseSessions: preview.updatedShortCourses ?? prev.shortCourseSessions,
@@ -605,7 +808,7 @@ export default function AcademicApp({
             changeId: `AUD-IMP-${Date.now()}`,
             classId: 'EXCEL-IMPORT',
             oldValue: 'Prior State',
-            newValue: `${preview.changedSessions.length} sessions, ${preview.summary.availabilityChanged} avail, ${preview.summary.distributionChanged} dist`,
+            newValue: `${preview.changedSessions.length} sessions, ${preview.changedTopics.length} topics, ${preview.summary.availabilityChanged} avail, ${preview.summary.distributionChanged} dist`,
             changedField: 'Bulk Excel Import',
             modifiedBy: activeUser.email || 'Web Admin',
             modificationDate: new Date().toISOString().slice(0, 10),
@@ -618,6 +821,9 @@ export default function AcademicApp({
 
     if (preview.changedSessions.length > 0) {
       await applyBatchSessionEditsToCloud(preview.changedSessions, activeUser);
+    }
+    if (preview.changedTopics.length > 0) {
+      await applyBatchTopicsToCloud(preview.changedTopics, activeUser);
     }
     if (preview.updatedAvailability) {
       await saveAvailabilityToCloud(preview.updatedAvailability, activeUser);
@@ -659,6 +865,7 @@ export default function AcademicApp({
     { key: 'daily', label: 'Daily Routine', group: 'Core Views', icon: <Calendar className="w-4 h-4" /> },
     { key: 'weekly', label: 'Weekly Routine', group: 'Core Views', icon: <CalendarDays className="w-4 h-4" /> },
     { key: 'sessions', label: `Class Sessions (${db.classSessions.length.toLocaleString()})`, group: 'Operations', icon: <ClipboardCheck className="w-4 h-4" /> },
+    { key: 'content', label: `Course Content (${db.books.length})`, group: 'Curriculum', icon: <BookMarked className="w-4 h-4" /> },
     { key: 'distribution', label: 'Class Distribution', group: 'Curriculum', icon: <Layers className="w-4 h-4" /> },
     { key: 'teachers', label: 'Teachers & Availability', group: 'Curriculum', icon: <Users className="w-4 h-4" /> },
     { key: 'toc', label: `Books & TOC (${db.tocEntries.length})`, group: 'Curriculum', icon: <BookOpen className="w-4 h-4" /> },
@@ -1354,6 +1561,19 @@ export default function AcademicApp({
               </table>
             </div>
           </div>
+        )}
+
+        {/* COURSE CONTENT MANAGEMENT TAB */}
+        {tab === 'content' && (
+          <CourseContentTab
+            db={db}
+            isSignedIn={Boolean(user)}
+            onSaveBook={handleSaveBook}
+            onSaveChapter={handleSaveChapter}
+            onSaveTopic={handleSaveTopic}
+            onAssignSessionTopic={handleAssignSessionTopic}
+            onOpenSessionModal={s => setEditingSession(s)}
+          />
         )}
 
         {/* BOOKS & TOC TAB */}

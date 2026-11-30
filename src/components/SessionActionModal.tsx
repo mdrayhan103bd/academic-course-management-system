@@ -28,6 +28,9 @@ export default function SessionActionModal({
     periodId: string;
     teacherId: string;
     roomId: string;
+    bookId: string;
+    chapterId: string;
+    topicId: string;
     classStatus: ClassSession['classStatus'];
     actualDuration: number;
     remarks: string;
@@ -39,6 +42,8 @@ export default function SessionActionModal({
   const [periodId, setPeriodId] = useState(session.periodId);
   const [teacherId, setTeacherId] = useState(session.teacherId);
   const [roomId, setRoomId] = useState(session.roomId);
+  const [bookId, setBookId] = useState(session.bookId);
+  const [topicId, setTopicId] = useState(session.topicId);
   const [classStatus, setClassStatus] = useState<ClassSession['classStatus']>(session.classStatus);
   const [actualDuration, setActualDuration] = useState<number>(Number(session.actualDuration || session.duration || 120));
   const [remarks, setRemarks] = useState(session.remarks || '');
@@ -47,8 +52,12 @@ export default function SessionActionModal({
 
   const course = db.courses.find(c => c.courseId === session.courseId);
   const subject = db.subjects.find(s => s.subjectId === session.subjectId);
-  const book = db.books.find(b => b.bookId === session.bookId);
-  const chapter = db.chapters.find(c => c.chapterId === session.chapterId);
+  const courseBooks = useMemo(() => db.books.filter(b => b.courseId === session.courseId), [db.books, session.courseId]);
+  const bookTopics = useMemo(() => db.topics.filter(t => t.bookId === bookId), [db.topics, bookId]);
+  const selectedTopic = bookTopics.find(t => t.topicId === topicId);
+  const effectiveChapterId = selectedTopic?.chapterId || session.chapterId;
+  const book = db.books.find(b => b.bookId === bookId);
+  const chapter = db.chapters.find(c => c.chapterId === effectiveChapterId);
 
   // Live Pre-Save Constraint Check
   const liveWarnings = useMemo(() => {
@@ -138,14 +147,39 @@ export default function SessionActionModal({
             </div>
           )}
 
-          {/* Book & Chapter Traceability Box */}
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
-            <div className="font-semibold text-[#1B365D]">Syllabus Traceability</div>
-            <div className="text-slate-700">
-              <b>Book:</b> {book?.bookName || session.bookId}
+          {/* Book, Chapter & Topic Traceability Selector */}
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+            <div className="font-semibold text-[#1B365D]">Syllabus Traceability ({book?.bookName || bookId})</div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <select
+                value={bookId}
+                onChange={e => {
+                  const nextBk = e.target.value;
+                  setBookId(nextBk);
+                  const firstTp = db.topics.find(t => t.bookId === nextBk);
+                  setTopicId(firstTp?.topicId || 'PENDING');
+                }}
+                className="border border-slate-300 rounded-lg px-2 py-1.5 bg-white text-[11px]"
+              >
+                {courseBooks.map(b => (
+                  <option key={b.bookId} value={b.bookId}>{b.bookId}: {b.bookName}</option>
+                ))}
+              </select>
+              <select
+                value={topicId}
+                onChange={e => setTopicId(e.target.value)}
+                className="border border-slate-300 rounded-lg px-2 py-1.5 bg-white text-[11px]"
+              >
+                <option value="PENDING">PENDING / General Topic</option>
+                {bookTopics.map(t => (
+                  <option key={t.topicId} value={t.topicId}>
+                    {t.topicNo}: {t.topicName.slice(0, 55)}
+                  </option>
+                ))}
+              </select>
             </div>
-            <div className="text-slate-600">
-              <b>Chapter:</b> {chapter ? `${chapter.chapterNo} — ${chapter.chapterName}` : session.chapterId}
+            <div className="text-slate-600 text-[11px]">
+              <b>Chapter:</b> {chapter ? `${chapter.chapterNo} — ${chapter.chapterName}` : effectiveChapterId}
             </div>
           </div>
 
@@ -304,6 +338,9 @@ export default function SessionActionModal({
                   periodId,
                   teacherId,
                   roomId,
+                  bookId,
+                  chapterId: effectiveChapterId,
+                  topicId,
                   classStatus,
                   actualDuration,
                   remarks,

@@ -50,8 +50,9 @@ async function main() {
   }
   const db = JSON.parse(fs.readFileSync(DATA_DB, 'utf8'));
 
-  const [sessionDocs, overrideDocs, auditDocs] = await Promise.all([
+  const [sessionDocs, curriculumDocs, overrideDocs, auditDocs] = await Promise.all([
     fetchCollection('session_edits'),
+    fetchCollection('curriculum_edits'),
     fetchCollection('academic_overrides'),
     fetchCollection('audit_logs')
   ]);
@@ -71,12 +72,75 @@ async function main() {
       scheduledDate: ed.scheduledDate ?? s.scheduledDate,
       startTime: ed.startTime ?? s.startTime,
       endTime: ed.endTime ?? s.endTime,
+      bookId: ed.bookId || s.bookId,
+      chapterId: ed.chapterId || s.chapterId,
+      topicId: ed.topicId || s.topicId,
       completionDate: ed.completionDate ?? s.completionDate,
       actualDuration: ed.actualDuration ?? s.actualDuration,
       remarks: ed.remarks ?? s.remarks,
       lastModifiedDate: ed.lastModifiedDate ?? s.lastModifiedDate
     };
   });
+
+  // Merge curriculum edits (books, chapters, topics + subTopics)
+  const bookMap = new Map((db.books || []).map(b => [b.bookId, b]));
+  const chapMap = new Map((db.chapters || []).map(c => [c.chapterId, c]));
+  const topicMap = new Map((db.topics || []).map(t => [t.topicId, t]));
+  for (const doc of curriculumDocs) {
+    const { entityType, data } = doc.data || {};
+    if (!data) continue;
+    if (entityType === 'book' && data.bookId) bookMap.set(data.bookId, { ...bookMap.get(data.bookId), ...data });
+    if (entityType === 'chapter' && data.chapterId) chapMap.set(data.chapterId, { ...chapMap.get(data.chapterId), ...data });
+    if (entityType === 'topic' && data.topicId) topicMap.set(data.topicId, { ...topicMap.get(data.topicId), ...data });
+  }
+  db.books = Array.from(bookMap.values());
+  db.chapters = Array.from(chapMap.values());
+  db.topics = Array.from(topicMap.values());
+  const seenTocIds = new Set();
+  db.tocEntries = (db.tocEntries || []).map(entry => {
+    seenTocIds.add(entry.topicId);
+    const liveTp = topicMap.get(entry.topicId);
+    const liveCh = chapMap.get(entry.chapterId);
+    const liveBk = bookMap.get(entry.bookId);
+    return {
+      ...entry,
+      bookName: liveBk?.bookName || entry.bookName,
+      subjectName: liveBk?.subjectName || entry.subjectName,
+      chapterNo: liveCh?.chapterNo || entry.chapterNo,
+      chapterName: liveCh?.chapterName || entry.chapterName,
+      topicNo: liveTp?.topicNo || entry.topicNo,
+      topicName: liveTp?.topicName || entry.topicName,
+      pageNumber: liveTp?.pageNumber || entry.pageNumber,
+      verification: liveTp?.verification || entry.verification,
+      subTopics: liveTp?.subTopics || entry.subTopics
+    };
+  });
+  for (const tp of db.topics) {
+    if (!seenTocIds.has(tp.topicId)) {
+      const ch = chapMap.get(tp.chapterId);
+      const bk = bookMap.get(tp.bookId);
+      db.tocEntries.push({
+        fileId: bk?.sourceFileId || 'WEB-ADDED',
+        bookId: tp.bookId,
+        fileName: 'Course Content Manager',
+        bookName: bk?.bookName || tp.bookId,
+        courseId: tp.courseId,
+        courseName: bk?.courseName || tp.courseId,
+        subjectName: bk?.subjectName || tp.subjectId,
+        sectionName: ch?.chapterName || '',
+        chapterId: tp.chapterId,
+        chapterNo: ch?.chapterNo || '',
+        chapterName: ch?.chapterName || '',
+        topicId: tp.topicId,
+        topicNo: tp.topicNo,
+        topicName: tp.topicName,
+        pageNumber: tp.pageNumber,
+        sourceReference: tp.sourceReference || 'Course Content Manager',
+        verification: tp.verification,
+        subTopics: tp.subTopics
+      });
+    }
+  }
 
   for (const ov of overrideDocs) {
     if (ov.id === 'availability' && ov.data.byTeacherId) {
@@ -122,7 +186,7 @@ async function main() {
 
   fs.writeFileSync(DATA_DB, JSON.stringify(db, null, 2));
   fs.writeFileSync(PUBLIC_DB, JSON.stringify(db, null, 2));
-  console.log(`Synced from Firestore (${PROJECT_ID}): ${updatedSessions} session edits, ${overrideDocs.length} override docs, ${auditDocs.length} cloud audit logs.`);
+  console.log(`Synced from Firestore (${PROJECT_ID}): ${updatedSessions} session edits, ${curriculumDocs.length} curriculum edits, ${overrideDocs.length} override docs, ${auditDocs.length} cloud audit logs.`);
 }
 
 main().catch(err => {

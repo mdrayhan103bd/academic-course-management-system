@@ -10,13 +10,17 @@ import { firestoreDb } from './firebase';
 import {
   AcademicDB,
   AuditEntry,
+  Book,
+  Chapter,
   ClassDistribution,
   ClassSession,
   Course,
   Holiday,
   SetupConfig,
   ShortCourseSession,
-  TeacherAvailability
+  SubTopic,
+  TeacherAvailability,
+  TopicItem
 } from './types';
 
 export interface SessionEditPayload {
@@ -28,10 +32,22 @@ export interface SessionEditPayload {
   scheduledDate: string;
   startTime: string;
   endTime: string;
+  bookId?: string;
+  chapterId?: string;
+  topicId?: string;
   completionDate: string;
   actualDuration: number;
   remarks: string;
   lastModifiedDate: string;
+  updatedByUid: string;
+  updatedByEmail: string;
+  updatedAt: string;
+}
+
+export interface CurriculumEditDoc {
+  itemId: string;
+  entityType: 'book' | 'chapter' | 'topic';
+  data: Book | Chapter | TopicItem;
   updatedByUid: string;
   updatedByEmail: string;
   updatedAt: string;
@@ -48,6 +64,9 @@ export interface CloudSyncMeta {
 
 export interface CloudSnapshotState {
   sessionEdits: Record<string, SessionEditPayload>;
+  curriculumBooks: Record<string, Book>;
+  curriculumChapters: Record<string, Chapter>;
+  curriculumTopics: Record<string, TopicItem>;
   availabilityByTeacherId: Record<string, TeacherAvailability>;
   distributionById: Record<string, Pick<ClassDistribution, 'approvedClasses' | 'approvalStatus'>>;
   shortCourseSessions: ShortCourseSession[] | null;
@@ -72,6 +91,9 @@ export function applyCloudStateToDb(baseDb: AcademicDB, cloud: CloudSnapshotStat
       scheduledDate: edit.scheduledDate,
       startTime: edit.startTime,
       endTime: edit.endTime,
+      bookId: edit.bookId || s.bookId,
+      chapterId: edit.chapterId || s.chapterId,
+      topicId: edit.topicId || s.topicId,
       completionDate: edit.completionDate,
       actualDuration: edit.actualDuration,
       remarks: edit.remarks,
@@ -87,9 +109,9 @@ export function applyCloudStateToDb(baseDb: AcademicDB, cloud: CloudSnapshotStat
         courseId: 'C01',
         subjectId: 'SUB-01',
         teacherId: ed.teacherId,
-        bookId: 'BK-009',
-        chapterId: 'CHP-0076',
-        topicId: 'TPC-0105',
+        bookId: ed.bookId || 'BK-009',
+        chapterId: ed.chapterId || 'CHP-0076',
+        topicId: ed.topicId || 'TOP-0105',
         originalDate: ed.scheduledDate,
         scheduledDate: ed.scheduledDate,
         periodId: ed.periodId,
@@ -107,6 +129,75 @@ export function applyCloudStateToDb(baseDb: AcademicDB, cloud: CloudSnapshotStat
         remarks: ed.remarks,
         createdDate: ed.lastModifiedDate,
         lastModifiedDate: ed.lastModifiedDate
+      });
+    }
+  }
+
+  // Merge curriculum overrides & additions (books -> chapters -> topics/subTopics -> tocEntries)
+  const bookMap = new Map(baseDb.books.map(b => [b.bookId, b]));
+  for (const bk of Object.values(cloud.curriculumBooks)) {
+    bookMap.set(bk.bookId, { ...bookMap.get(bk.bookId), ...bk });
+  }
+  const mergedBooks = Array.from(bookMap.values());
+
+  const chapMap = new Map(baseDb.chapters.map(c => [c.chapterId, c]));
+  for (const ch of Object.values(cloud.curriculumChapters)) {
+    chapMap.set(ch.chapterId, { ...chapMap.get(ch.chapterId), ...ch });
+  }
+  const mergedChapters = Array.from(chapMap.values());
+
+  const topicMap = new Map(baseDb.topics.map(t => [t.topicId, t]));
+  for (const tp of Object.values(cloud.curriculumTopics)) {
+    topicMap.set(tp.topicId, { ...topicMap.get(tp.topicId), ...tp });
+  }
+  const mergedTopics = Array.from(topicMap.values());
+
+  // Recompute counts cleanly & mirror changes into tocEntries
+  const finalChapMap = new Map(mergedChapters.map(c => [c.chapterId, c]));
+  const finalBookMap = new Map(mergedBooks.map(b => [b.bookId, b]));
+  const seenTocIds = new Set<string>();
+  const mergedToc = baseDb.tocEntries.map(entry => {
+    seenTocIds.add(entry.topicId);
+    const liveTp = topicMap.get(entry.topicId);
+    const liveCh = finalChapMap.get(entry.chapterId);
+    const liveBk = finalBookMap.get(entry.bookId);
+    if (!liveTp && !liveCh && !liveBk) return entry;
+    return {
+      ...entry,
+      bookName: liveBk?.bookName || entry.bookName,
+      subjectName: liveBk?.subjectName || entry.subjectName,
+      chapterNo: liveCh?.chapterNo || entry.chapterNo,
+      chapterName: liveCh?.chapterName || entry.chapterName,
+      topicNo: liveTp?.topicNo || entry.topicNo,
+      topicName: liveTp?.topicName || entry.topicName,
+      pageNumber: liveTp?.pageNumber || entry.pageNumber,
+      verification: liveTp?.verification || entry.verification,
+      subTopics: liveTp?.subTopics || entry.subTopics
+    };
+  });
+  for (const tp of mergedTopics) {
+    if (!seenTocIds.has(tp.topicId)) {
+      const ch = finalChapMap.get(tp.chapterId);
+      const bk = finalBookMap.get(tp.bookId);
+      mergedToc.push({
+        fileId: bk?.sourceFileId || 'WEB-ADDED',
+        bookId: tp.bookId,
+        fileName: 'Course Content Manager',
+        bookName: bk?.bookName || tp.bookId,
+        courseId: tp.courseId,
+        courseName: bk?.courseName || tp.courseId,
+        subjectName: bk?.subjectName || tp.subjectId,
+        sectionName: ch?.chapterName || '',
+        chapterId: tp.chapterId,
+        chapterNo: ch?.chapterNo || '',
+        chapterName: ch?.chapterName || '',
+        topicId: tp.topicId,
+        topicNo: tp.topicNo,
+        topicName: tp.topicName,
+        pageNumber: tp.pageNumber,
+        sourceReference: tp.sourceReference || 'Course Content Manager',
+        verification: tp.verification,
+        subTopics: tp.subTopics
       });
     }
   }
@@ -143,6 +234,10 @@ export function applyCloudStateToDb(baseDb: AcademicDB, cloud: CloudSnapshotStat
     setup: cloud.setup ?? baseDb.setup,
     courses: cloud.courses ?? baseDb.courses,
     holidays: cloud.holidays ?? baseDb.holidays,
+    books: mergedBooks,
+    chapters: mergedChapters,
+    topics: mergedTopics,
+    tocEntries: mergedToc,
     classSessions: mergedSessions,
     availability,
     classDistribution,
@@ -157,6 +252,9 @@ export function subscribeToCloudAcademicState(
 ): () => void {
   const current: CloudSnapshotState = {
     sessionEdits: {},
+    curriculumBooks: {},
+    curriculumChapters: {},
+    curriculumTopics: {},
     availabilityByTeacherId: {},
     distributionById: {},
     shortCourseSessions: null,
@@ -177,6 +275,33 @@ export function subscribeToCloudAcademicState(
         next[d.id] = d.data() as SessionEditPayload;
       });
       current.sessionEdits = next;
+      emit();
+    },
+    err => onError(err.message)
+  );
+
+  const unsubCurriculum = onSnapshot(
+    collection(firestoreDb, 'curriculum_edits'),
+    snap => {
+      const books: Record<string, Book> = {};
+      const chapters: Record<string, Chapter> = {};
+      const topics: Record<string, TopicItem> = {};
+      snap.forEach(d => {
+        const docData = d.data() as CurriculumEditDoc;
+        if (docData.entityType === 'book' && docData.data) {
+          const b = docData.data as Book;
+          books[b.bookId || d.id] = b;
+        } else if (docData.entityType === 'chapter' && docData.data) {
+          const c = docData.data as Chapter;
+          chapters[c.chapterId || d.id] = c;
+        } else if (docData.entityType === 'topic' && docData.data) {
+          const t = docData.data as TopicItem;
+          topics[t.topicId || d.id] = t;
+        }
+      });
+      current.curriculumBooks = books;
+      current.curriculumChapters = chapters;
+      current.curriculumTopics = topics;
       emit();
     },
     err => onError(err.message)
@@ -242,6 +367,7 @@ export function subscribeToCloudAcademicState(
 
   return () => {
     unsubSessions();
+    unsubCurriculum();
     unsubOverrides();
     unsubAudit();
     unsubMeta();
@@ -258,6 +384,9 @@ function buildSessionPayload(session: ClassSession, user: User): SessionEditPayl
     scheduledDate: session.scheduledDate,
     startTime: session.startTime,
     endTime: session.endTime,
+    bookId: session.bookId || '',
+    chapterId: session.chapterId || '',
+    topicId: session.topicId || '',
     completionDate: session.completionDate || '',
     actualDuration: Number(session.actualDuration || 0),
     remarks: session.remarks || '',
@@ -266,6 +395,106 @@ function buildSessionPayload(session: ClassSession, user: User): SessionEditPayl
     updatedByEmail: user.email || '',
     updatedAt: new Date().toISOString()
   };
+}
+
+function sanitizeSubTopic(st: SubTopic): SubTopic {
+  const clean: SubTopic = {
+    subTopicId: String(st.subTopicId),
+    title: String(st.title || ''),
+    completed: Boolean(st.completed)
+  };
+  if (st.pageNumber) clean.pageNumber = String(st.pageNumber);
+  if (st.notes) clean.notes = String(st.notes);
+  if (st.assignedSessionId) clean.assignedSessionId = String(st.assignedSessionId);
+  return clean;
+}
+
+export async function saveBookToCloud(book: Book, user: User) {
+  const payload: Book = {
+    bookId: String(book.bookId),
+    bookName: String(book.bookName || ''),
+    courseId: String(book.courseId || ''),
+    courseName: String(book.courseName || ''),
+    subjectId: String(book.subjectId || ''),
+    subjectName: String(book.subjectName || ''),
+    sourceFileId: String(book.sourceFileId || 'WEB-ADDED'),
+    author: String(book.author || ''),
+    publisher: String(book.publisher || ''),
+    totalPages: Number(book.totalPages || 0),
+    totalChapters: Number(book.totalChapters || 0),
+    totalTopics: Number(book.totalTopics || 0),
+    verificationStatus: String(book.verificationStatus || 'Verified'),
+    status: String(book.status || 'Active')
+  };
+  await setDoc(doc(firestoreDb, 'curriculum_edits', payload.bookId), {
+    itemId: payload.bookId,
+    entityType: 'book',
+    data: payload,
+    updatedByUid: user.uid,
+    updatedByEmail: user.email || '',
+    updatedAt: new Date().toISOString()
+  });
+}
+
+export async function saveChapterToCloud(chapter: Chapter, user: User) {
+  const payload: Chapter = {
+    chapterId: String(chapter.chapterId),
+    bookId: String(chapter.bookId || ''),
+    courseId: String(chapter.courseId || ''),
+    subjectId: String(chapter.subjectId || ''),
+    chapterNo: String(chapter.chapterNo || ''),
+    chapterName: String(chapter.chapterName || ''),
+    pageNumber: String(chapter.pageNumber || ''),
+    topicCount: Number(chapter.topicCount || 0),
+    verification: String(chapter.verification || 'Verified')
+  };
+  await setDoc(doc(firestoreDb, 'curriculum_edits', payload.chapterId), {
+    itemId: payload.chapterId,
+    entityType: 'chapter',
+    data: payload,
+    updatedByUid: user.uid,
+    updatedByEmail: user.email || '',
+    updatedAt: new Date().toISOString()
+  });
+}
+
+function buildTopicDoc(topic: TopicItem, user: User): CurriculumEditDoc {
+  const payload: TopicItem = {
+    topicId: String(topic.topicId),
+    chapterId: String(topic.chapterId || ''),
+    bookId: String(topic.bookId || ''),
+    courseId: String(topic.courseId || ''),
+    subjectId: String(topic.subjectId || ''),
+    topicNo: String(topic.topicNo || ''),
+    topicName: String(topic.topicName || ''),
+    pageNumber: String(topic.pageNumber || ''),
+    sourceReference: String(topic.sourceReference || 'Course Content Manager'),
+    verification: String(topic.verification || 'Verified'),
+    subTopics: (topic.subTopics || []).map(sanitizeSubTopic)
+  };
+  return {
+    itemId: payload.topicId,
+    entityType: 'topic',
+    data: payload,
+    updatedByUid: user.uid,
+    updatedByEmail: user.email || '',
+    updatedAt: new Date().toISOString()
+  };
+}
+
+export async function saveTopicToCloud(topic: TopicItem, user: User) {
+  await setDoc(doc(firestoreDb, 'curriculum_edits', topic.topicId), buildTopicDoc(topic, user));
+}
+
+export async function applyBatchTopicsToCloud(topics: TopicItem[], user: User) {
+  const CHUNK = 400;
+  for (let i = 0; i < topics.length; i += CHUNK) {
+    const batch = writeBatch(firestoreDb);
+    for (const tp of topics.slice(i, i + CHUNK)) {
+      batch.set(doc(firestoreDb, 'curriculum_edits', tp.topicId), buildTopicDoc(tp, user));
+    }
+    await batch.commit();
+  }
 }
 
 export async function saveSessionEditToCloud(session: ClassSession, user: User) {

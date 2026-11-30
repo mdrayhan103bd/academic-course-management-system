@@ -126,8 +126,8 @@ function buildPart2(wb, db) {
     r.getCell(5).value = { formula: `=IFERROR(INDEX(${SESS}!$Z$5:$Z$${SESS_MAX_ROW},MATCH(A${rNum},${SESS}!$AE$5:$AE$${SESS_MAX_ROW},0)),"—")` };
     r.getCell(6).value = { formula: `=IFERROR(INDEX(${SESS}!$AA$5:$AA$${SESS_MAX_ROW},MATCH(A${rNum},${SESS}!$AE$5:$AE$${SESS_MAX_ROW},0)),"—")` };
     r.getCell(7).value = { formula: `=IFERROR(INDEX(${SESS}!$AB$5:$AB$${SESS_MAX_ROW},MATCH(A${rNum},${SESS}!$AE$5:$AE$${SESS_MAX_ROW},0)),"—")` };
-    r.getCell(8).value = { formula: `=IFERROR(INDEX('09. Book Database'!$B$15:$B$58,MATCH(INDEX(${SESS}!$E$5:$E$${SESS_MAX_ROW},MATCH(A${rNum},${SESS}!$AE$5:$AE$${SESS_MAX_ROW},0)),'09. Book Database'!$A$15:$A$58,0)),"—")` };
-    r.getCell(9).value = { formula: `=IFERROR(INDEX('11. Chapter & Topic Database'!$F$5:$F$643,MATCH(INDEX(${SESS}!$F$5:$F$${SESS_MAX_ROW},MATCH(A${rNum},${SESS}!$AE$5:$AE$${SESS_MAX_ROW},0)),'11. Chapter & Topic Database'!$A$5:$A$643,0)),"—")` };
+    r.getCell(8).value = { formula: `=IFERROR(INDEX('09. Book Database'!$B$15:$B$${14 + db.books.length},MATCH(INDEX(${SESS}!$E$5:$E$${SESS_MAX_ROW},MATCH(A${rNum},${SESS}!$AE$5:$AE$${SESS_MAX_ROW},0)),'09. Book Database'!$A$15:$A$${14 + db.books.length},0)),"—")` };
+    r.getCell(9).value = { formula: `=IFERROR(INDEX('11. Chapter & Topic Database'!$F$5:$F$${4 + db.chapters.length},MATCH(INDEX(${SESS}!$F$5:$F$${SESS_MAX_ROW},MATCH(A${rNum},${SESS}!$AE$5:$AE$${SESS_MAX_ROW},0)),'11. Chapter & Topic Database'!$A$5:$A$${4 + db.chapters.length},0)),"—")` };
     r.getCell(10).value = { formula: `=IFERROR(INDEX(${SESS}!$S$5:$S$${SESS_MAX_ROW},MATCH(A${rNum},${SESS}!$AE$5:$AE$${SESS_MAX_ROW},0)),"—")` };
     r.getCell(11).value = { formula: `=IFERROR(INDEX(${SESS}!$AG$5:$AG$${SESS_MAX_ROW},MATCH(A${rNum},${SESS}!$AE$5:$AE$${SESS_MAX_ROW},0)),"—")` };
 
@@ -788,7 +788,7 @@ function buildPart2(wb, db) {
     ['CNF-17', 'Inactive Teacher Assignment', `=COUNTIF(${SESS}!$AH$5:$AH$${SESS_MAX_ROW},"Inactive teacher")`, 'Critical', '06. Teacher Database', 'Inactive teacher scheduled on active session', 'Replace with Active teacher'],
     ['CNF-18', 'Inactive Room Assignment', `=COUNTIF(${SESS}!$AH$5:$AH$${SESS_MAX_ROW},"Inactive room")`, 'Critical', '13. Room Database', 'Inactive room assigned to active session', 'Replace with Active room'],
     ['CNF-19', 'Teacher Availability Unverified', `=COUNTIF('08. Teacher Availability'!$J$5:$J$20,"Unverified")`, 'Warning', '08. Teacher Availability', 'Updated teacher availability image not yet provided', 'Upload teacher image & update OK / - in Sheet 08'],
-    ['CNF-20', 'Unverified / Pending Source Info', `=COUNTIF('05. Subject Database'!$M$5:$M$44,"Unverified")+COUNTIF('10. Table of Contents'!$O$5:$O$897,"Unverified")`, 'Warning', '05. Subject / 10. TOC', 'Pending subjects, duplicate flags & blank cells in Word TOC', 'Review Unverified Information Report & verify']
+    ['CNF-20', 'Unverified / Pending Source Info', `=COUNTIF('05. Subject Database'!$M$5:$M$44,"Unverified")+COUNTIF('10. Table of Contents'!$O$5:$O$${4 + Math.max(db.tocEntries.length, (db.topics || []).length)},"Unverified")`, 'Warning', '05. Subject / 10. TOC', 'Pending subjects, duplicate flags & blank cells in Word TOC', 'Review Unverified Information Report & verify']
   ];
   rules20.forEach(([id, rule, f, sev, src, desc, res], idx) => {
     const rNum = 10 + idx;
