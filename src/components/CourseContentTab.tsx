@@ -633,21 +633,21 @@ export default function CourseContentTab({
                 className={`text-left rounded-xl p-2.5 border transition ${
                   active
                     ? 'bg-white text-[#1B365D] border-white shadow-md'
-                    : 'bg-white/10 text-white border-white/15 hover:bg-white/15'
+                    : 'bg-[#0F2342]/60 text-white border-white/25 hover:bg-white/15'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
-                  <span className={`text-[10px] font-mono font-bold ${active ? 'text-sky-700' : 'text-sky-200'}`}>
+                  <span className={`text-[10px] font-mono font-bold ${active ? 'text-[#1B365D]' : 'text-sky-200'}`}>
                     {c.courseId}
                   </span>
-                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
-                    active ? 'bg-sky-100 text-[#1B365D]' : 'bg-white/10 text-sky-100'
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${
+                    active ? 'bg-[#1B365D] text-white' : 'bg-white/20 text-white'
                   }`}>
                     {st.books} Books
                   </span>
                 </div>
                 <div className="font-bold text-xs mt-1 truncate">{c.courseName}</div>
-                <div className={`text-[11px] mt-0.5 ${active ? 'text-slate-600' : 'text-sky-200/80'}`}>
+                <div className={`text-[11px] mt-0.5 font-medium ${active ? 'text-slate-600' : 'text-sky-100'}`}>
                   {st.topics} Topics{st.subTopics > 0 ? ` • ${st.subTopics} Sub` : ''}
                 </div>
               </button>
