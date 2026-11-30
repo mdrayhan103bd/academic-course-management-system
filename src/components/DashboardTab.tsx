@@ -2,13 +2,23 @@
 
 import React, { useMemo, useState } from 'react';
 import {
-  AlertTriangle, BookOpen, Building2, CalendarCheck, CheckCircle2,
-  GraduationCap, Layers, Printer, RotateCcw, Users
+  AlertTriangle, ArrowRight, BookOpen, Building2, CalendarCheck, CheckCircle2,
+  GraduationCap, Layers, Printer, RotateCcw, ShieldAlert, UserCheck, Users
 } from 'lucide-react';
-import { AcademicDB, ClassSession } from '@/lib/types';
-import { getMonthLabel, validateDatabase } from '@/lib/engine';
+import { AcademicDB, ClassSession, Weekday } from '@/lib/types';
+import { getMonthLabel, getWeekday, validateDatabase } from '@/lib/engine';
 
 const MONTHS = ['Nov 2026', 'Dec 2026', 'Jan 2027', 'Feb 2027', 'Mar 2027', 'Apr 2027'];
+const WEEKDAYS: Weekday[] = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+const WEEKDAY_SHORT: Record<Weekday, string> = {
+  Saturday: 'Sat',
+  Sunday: 'Sun',
+  Monday: 'Mon',
+  Tuesday: 'Tue',
+  Wednesday: 'Wed',
+  Thursday: 'Thu',
+  Friday: 'Fri'
+};
 
 export default function DashboardTab({
   db,
@@ -99,6 +109,69 @@ export default function DashboardTab({
         };
       });
   }, [db.subjects, filteredSessions, reportCourseId]);
+
+  const dailyFacultyReadiness = useMemo(() => {
+    const activeWeekday = getWeekday(dailyDate);
+    const todayTeacherIds = new Set(
+      db.classSessions
+        .filter(s => s.scheduledDate === dailyDate && s.classStatus !== 'Cancelled')
+        .map(s => s.teacherId)
+    );
+    const availByTeacher = new Map(db.availability.map(a => [a.teacherId, a]));
+
+    const freeStandby: { teacherId: string; teacherName: string; subjectGroup: string }[] = [];
+    const busyToday: { teacherId: string; teacherName: string; subjectGroup: string }[] = [];
+    const unverifiedToday: string[] = [];
+
+    for (const t of db.teachers) {
+      const av = availByTeacher.get(t.teacherId);
+      const code = av?.[activeWeekday] || '-';
+      if (code === 'Unverified') {
+        unverifiedToday.push(t.teacherName);
+      }
+      if (code === 'OK') {
+        if (todayTeacherIds.has(t.teacherId)) {
+          busyToday.push({ teacherId: t.teacherId, teacherName: t.teacherName, subjectGroup: t.subjectGroup });
+        } else {
+          freeStandby.push({ teacherId: t.teacherId, teacherName: t.teacherName, subjectGroup: t.subjectGroup });
+        }
+      }
+    }
+
+    const weekdayCounts = WEEKDAYS.map(wd => ({
+      weekday: wd,
+      short: WEEKDAY_SHORT[wd],
+      okCount: db.availability.filter(a => a[wd] === 'OK').length,
+      isCurrent: wd === activeWeekday
+    }));
+
+    return { activeWeekday, freeStandby, busyToday, unverifiedToday, weekdayCounts };
+  }, [dailyDate, db.availability, db.classSessions, db.teachers]);
+
+  const operationalStatusSummary = useMemo(() => {
+    const statusOrder = [
+      { key: 'Planned', barColor: 'bg-[#1B365D]', badgeBg: 'bg-sky-50 text-sky-800 border-sky-200' },
+      { key: 'Completed', barColor: 'bg-emerald-500', badgeBg: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
+      { key: 'Pending', barColor: 'bg-amber-500', badgeBg: 'bg-amber-50 text-amber-800 border-amber-200' },
+      { key: 'Rescheduled', barColor: 'bg-indigo-500', badgeBg: 'bg-indigo-50 text-indigo-800 border-indigo-200' },
+      { key: 'Cancelled', barColor: 'bg-rose-500', badgeBg: 'bg-rose-50 text-rose-800 border-rose-200' }
+    ];
+    const totalFiltered = filteredSessions.length || 1;
+    const statusRows = statusOrder.map(item => {
+      const count = filteredSessions.filter(s => s.classStatus === item.key).length;
+      return { ...item, count, pct: (count / totalFiltered) * 100 };
+    });
+
+    const unschedMap = new Map<string, number>();
+    for (const u of db.unscheduledClasses || []) {
+      const name = courseMap.get(u.courseId)?.courseName || u.courseId;
+      unschedMap.set(name, (unschedMap.get(name) || 0) + 1);
+    }
+    const unschedByCourse = Array.from(unschedMap.entries());
+    const pendingTocBooks = db.books.filter(b => b.totalTopics === 0).length;
+
+    return { statusRows, unschedByCourse, pendingTocBooks };
+  }, [filteredSessions, db.unscheduledClasses, db.books, courseMap]);
 
   const hasFilters = fCourse !== 'All' || fSubject !== 'All' || fTeacher !== 'All' || fMonth !== 'All' || fRoom !== 'All' || fStatus !== 'All';
 
@@ -366,7 +439,7 @@ export default function DashboardTab({
         </div>
       </div>
 
-      {/* 5. Monthly Trajectory, Teacher Load & 5-Classroom Utilization */}
+      {/* 5. Monthly Trajectory, Daily Faculty Standby & Session Status Monitor */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
           <h3 className="font-bold text-[#1B365D] text-sm mb-3">Monthly Class Schedule (মাসভিত্তিক ক্লাস)</h3>
@@ -391,57 +464,149 @@ export default function DashboardTab({
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
-          <h3 className="font-bold text-[#1B365D] text-sm mb-3">Teacher 6M Workload (শিক্ষকভিত্তিক লোড)</h3>
-          <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
-            {db.teachers.map(t => {
-              const cnt = filteredSessions.filter(s => s.teacherId === t.teacherId && s.classStatus !== 'Cancelled').length;
-              return (
-                <button
-                  key={t.teacherId}
-                  onClick={() => {
-                    setFTeacher(t.teacherName);
-                    onNavigate('sessions');
-                  }}
-                  className="w-full flex items-center gap-2 text-xs hover:bg-slate-50 px-1 py-0.5 rounded text-left"
-                  title="Click to inspect teacher sessions"
-                >
-                  <div className="w-32 truncate font-medium text-slate-700">{t.teacherName}</div>
-                  <div className="flex-1 bg-slate-100 h-2 rounded-full overflow-hidden">
-                    <div className="bg-sky-600 h-2" style={{ width: `${Math.min(100, (cnt / 320) * 100)}%` }} />
-                  </div>
-                  <div className="w-9 text-right font-bold text-[#1B365D]">{cnt}</div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        {/* Standby & Weekday Availability Coverage */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs flex flex-col justify-between gap-3">
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-2.5">
+              <h3 className="font-bold text-[#1B365D] text-sm flex items-center gap-1.5">
+                <UserCheck className="w-4 h-4 text-emerald-700" />
+                Daily Standby &amp; Faculty Coverage ({dailyFacultyReadiness.activeWeekday})
+              </h3>
+              <button
+                onClick={() => onNavigate('teachers')}
+                className="text-[11px] font-bold text-sky-700 hover:underline flex items-center gap-0.5 shrink-0"
+              >
+                Matrix <ArrowRight className="w-3 h-3" />
+              </button>
+            </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
-          <h3 className="font-bold text-[#1B365D] text-sm mb-3">5-Classroom Utilization (Room 101–105)</h3>
-          <div className="space-y-3">
-            {db.rooms.map(rm => {
-              const cnt = filteredSessions.filter(s => s.roomId === rm.roomId && s.classStatus !== 'Cancelled').length;
-              const maxSlots = db.setup.totalCalendarDays * 4;
-              const pct = (cnt / maxSlots) * 100;
-              return (
-                <div key={rm.roomId} className="text-xs">
-                  <div className="flex justify-between font-medium mb-1">
-                    <span className="font-semibold text-slate-800">{rm.roomName}</span>
-                    <span className="text-slate-600">{cnt} / {maxSlots} ({pct.toFixed(1)}%)</span>
-                  </div>
-                  <div className="text-[11px] text-slate-400 mb-1 truncate">{rm.purpose}</div>
-                  <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
-                    <div className="bg-indigo-600 h-2.5" style={{ width: `${pct}%` }} />
+            <div className="grid grid-cols-7 gap-1 mb-3">
+              {dailyFacultyReadiness.weekdayCounts.map(w => (
+                <div
+                  key={w.weekday}
+                  className={`rounded-lg py-1.5 px-1 text-center border text-[10px] ${
+                    w.isCurrent
+                      ? 'bg-[#1B365D] text-white border-[#1B365D] font-bold shadow-xs'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 font-semibold'
+                  }`}
+                  title={`${w.weekday}: ${w.okCount} Verified OK Teachers`}
+                >
+                  <div>{w.short}</div>
+                  <div className={`text-xs font-extrabold ${w.isCurrent ? 'text-sky-200' : 'text-[#1B365D]'}`}>
+                    {w.okCount}
                   </div>
                 </div>
-              );
-            })}
+              ))}
+            </div>
+
+            <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600 mb-1.5">
+              <span>ফ্রি / স্ট্যান্ডবাই শিক্ষক ({dailyDate})</span>
+              <span className="text-emerald-700 font-bold">
+                {dailyFacultyReadiness.freeStandby.length} Free • {dailyFacultyReadiness.busyToday.length} On Class
+              </span>
+            </div>
+
+            {dailyFacultyReadiness.freeStandby.length === 0 ? (
+              <div className="text-xs text-slate-500 bg-slate-50 rounded-xl p-2.5 border border-slate-200">
+                আজ সব প্রাপ্য (`OK`) শিক্ষক ক্লাসে নির্ধারিত আছেন।
+              </div>
+            ) : (
+              <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                {dailyFacultyReadiness.freeStandby.map(t => (
+                  <button
+                    key={t.teacherId}
+                    onClick={() => {
+                      setFTeacher(t.teacherName);
+                      onNavigate('sessions');
+                    }}
+                    className="w-full flex items-center justify-between gap-2 text-xs bg-emerald-50/70 hover:bg-emerald-100/70 border border-emerald-200/80 px-2.5 py-1.5 rounded-lg text-left transition"
+                    title="Click to filter sessions for this standby teacher"
+                  >
+                    <span className="font-bold text-slate-800 truncate">{t.teacherName}</span>
+                    <span className="text-[11px] font-semibold text-emerald-800 bg-white px-2 py-0.5 rounded border border-emerald-200 shrink-0">
+                      {t.subjectGroup} • Free
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {dailyFacultyReadiness.unverifiedToday.length > 0 && (
+            <div className="text-[11px] bg-amber-50 border border-amber-200 text-amber-900 rounded-xl px-2.5 py-1.5 font-medium">
+              <strong>Note:</strong> {dailyFacultyReadiness.unverifiedToday.join(', ')} ({dailyFacultyReadiness.activeWeekday} Unverified)
+            </div>
+          )}
+        </div>
+
+        {/* Session Status Breakdown & Unscheduled Bottleneck Alert */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs flex flex-col justify-between gap-3">
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h3 className="font-bold text-[#1B365D] text-sm flex items-center gap-1.5">
+                <ShieldAlert className="w-4 h-4 text-amber-600" />
+                Session Status &amp; Unscheduled Alert
+              </h3>
+              <button
+                onClick={() => onNavigate('conflicts')}
+                className="text-[11px] font-bold text-sky-700 hover:underline flex items-center gap-0.5 shrink-0"
+              >
+                Queue <ArrowRight className="w-3 h-3" />
+              </button>
+            </div>
+
+            <div className="space-y-2 mb-3">
+              {operationalStatusSummary.statusRows.map(st => (
+                <button
+                  key={st.key}
+                  onClick={() => {
+                    setFStatus(fStatus === st.key ? 'All' : st.key);
+                  }}
+                  className={`w-full text-left text-xs rounded-lg p-1.5 transition ${
+                    fStatus === st.key ? 'bg-sky-50 ring-1 ring-sky-300' : 'hover:bg-slate-50'
+                  }`}
+                  title="Click to toggle status filter"
+                >
+                  <div className="flex justify-between font-medium mb-1">
+                    <span className="font-semibold text-slate-700">{st.key}</span>
+                    <span className="font-bold text-[#1B365D]">{st.count.toLocaleString()} ({st.pct.toFixed(1)}%)</span>
+                  </div>
+                  <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                    <div className={`${st.barColor} h-2 transition-all`} style={{ width: `${st.pct}%` }} />
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-amber-50/90 border border-amber-200 p-2.5 text-xs space-y-1.5">
+            <div className="flex items-center justify-between font-bold text-amber-900">
+              <span>অমীমাংসিত I.A ক্লাস Queue</span>
+              <span className="bg-amber-200/80 text-amber-950 px-2 py-0.5 rounded-full text-[11px]">
+                {db.unscheduledClasses.length} Slots
+              </span>
+            </div>
+            {operationalStatusSummary.unschedByCourse.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {operationalStatusSummary.unschedByCourse.map(([cName, cnt]) => (
+                  <span key={cName} className="text-[10px] font-semibold bg-white border border-amber-200 text-amber-900 px-1.5 py-0.5 rounded">
+                    {cName}: {cnt}
+                  </span>
+                ))}
+              </div>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-slate-600">
+              <span>Pending Word TOC Books: <strong>{operationalStatusSummary.pendingTocBooks}</strong></span>
+              <button
+                onClick={() => onNavigate('content')}
+                className="font-bold text-[#1B365D] hover:underline"
+              >
+                Manage Books →
+              </button>
+            </div>
           </div>
         </div>
       </div>
-
-      {void courseMap}
     </div>
   );
 }

@@ -266,11 +266,15 @@ function buildPart1(wb, db) {
     if (c === 14) { cell.numFmt = '0.0%'; cell.alignment = { vertical: 'middle', horizontal: 'center' }; }
   }
 
-  // System Health & Integrity Monitor (Rows 24-30)
+  // System Health & Integrity Monitor (Rows 24-30, Cols A-G) & Course Readiness / Unscheduled Queue (Rows 24-30, Cols I-N)
   ws01.mergeCells('A24:G24');
   ws01.getCell('A24').value = 'System Health & Integrity Monitor';
   ws01.getCell('A24').font = { name: FONT_NAME, size: 10, bold: true, color: { argb: COLORS.WHITE } };
   ws01.getCell('A24').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.NAVY } };
+  ws01.mergeCells('I24:N24');
+  ws01.getCell('I24').value = 'Course Readiness & Unscheduled Queue (অমীমাংসিত ও বই)';
+  ws01.getCell('I24').font = { name: FONT_NAME, size: 10, bold: true, color: { argb: COLORS.WHITE } };
+  ws01.getCell('I24').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.NAVY } };
   ws01.getRow(24).height = 22;
 
   const healthRows = [
@@ -287,8 +291,19 @@ function buildPart1(wb, db) {
   ws01.getRow(25).getCell(4).value = 'Source Sheet';
   styleTableHeader(ws01.getRow(25), 7, COLORS.SLATE);
 
+  const uHdrs = ['Course', 'Target', 'Scheduled', 'Unsched', 'Books', 'Status'];
+  uHdrs.forEach((h, i) => {
+    const c = ws01.getRow(25).getCell(9 + i);
+    c.value = h;
+    c.font = { name: FONT_NAME, size: 10, bold: true, color: { argb: COLORS.WHITE } };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.SLATE } };
+    c.alignment = { vertical: 'middle', horizontal: 'center' };
+    c.border = thinBorder(COLORS.SLATE);
+  });
+
   healthRows.forEach(([metric, fCount, fStat, src], i) => {
     const r = ws01.getRow(26 + i);
+    const cr = 5 + i;
     r.height = 20;
     ws01.mergeCells(`D${26 + i}:G${26 + i}`);
     r.getCell(1).value = metric;
@@ -300,8 +315,30 @@ function buildPart1(wb, db) {
     r.getCell(4).value = { text: src, hyperlink: `#'${src}'!A1` };
     styleDataCell(r.getCell(4), { align: 'left', alt: i % 2 === 1 });
     r.getCell(4).font = { name: FONT_NAME, size: 9, underline: true, color: { argb: COLORS.ACCENT_BLUE } };
+
+    // Right table: Course Scheduled vs Unscheduled & Books
+    const uFormulas = [
+      `='22. Course Report'!B${cr}`,
+      `='04. Course Database'!J${cr}`,
+      `='22. Course Report'!E${cr}`,
+      `=COUNTIF('27. Unscheduled Classes'!$D$6:$D$1000,'22. Course Report'!A${cr})`,
+      `=COUNTIF('09. Book Database'!$C$15:$C$${14 + db.books.length},'22. Course Report'!A${cr})`,
+      `=IF(L${26 + i}=0,"OK",L${26 + i}&" Queued")`
+    ];
+    uFormulas.forEach((f, ci) => {
+      const uc = r.getCell(9 + ci);
+      uc.value = { formula: f };
+      styleDataCell(uc, {
+        isFormula: true,
+        align: ci === 0 ? 'left' : 'center',
+        bold: ci === 0 || ci === 5,
+        numFmt: ci >= 1 && ci <= 4 ? '#,##0' : null,
+        alt: i % 2 === 1
+      });
+    });
   });
   addStatusCF(ws01, 'C26:C30');
+  addStatusCF(ws01, 'N26:N30');
 
   // Chart Staging Data Note (Rows 32+) — Native Excel 2021 Charts placed neatly below Row 32 via Excel COM!
   ws01.mergeCells('A32:N32');
@@ -700,6 +737,19 @@ function buildPart1(wb, db) {
     styleDataCell(r.getCell(10), { isInput: true, align: 'center', bold: true, alt: idx % 2 === 1 });
     styleDataCell(r.getCell(11), { align: 'left', alt: idx % 2 === 1 });
   });
+  const tot08 = ws08.getRow(tTotRow);
+  tot08.getCell(1).value = 'DAILY OK';
+  tot08.getCell(2).value = 'Available Teachers per Weekday';
+  for (let col = 3; col <= 9; col++) {
+    const L = colLetter(col);
+    tot08.getCell(col).value = { formula: `=COUNTIF(${L}5:${L}${tLastRow},"OK")` };
+    tot08.getCell(col).numFmt = '#,##0';
+    tot08.getCell(col).alignment = { vertical: 'middle', horizontal: 'center' };
+  }
+  tot08.getCell(10).value = { formula: `=COUNTIF(J5:J${tLastRow},"Verified")&" / "&${db.teachers.length}` };
+  tot08.getCell(10).alignment = { vertical: 'middle', horizontal: 'center' };
+  tot08.getCell(11).value = 'Powers Chart 3 on Dashboard (OK faculty per weekday)';
+  styleTotalRow(tot08, 11);
   addExcelTable(ws08, 'tblAvailability', 4, c08Hdrs, db.availability.length);
   addStatusCF(ws08, `C5:J${tLastRow}`);
 

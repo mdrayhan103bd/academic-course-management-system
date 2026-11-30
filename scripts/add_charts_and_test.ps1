@@ -55,19 +55,20 @@ try {
     $wsDash = $wb.Sheets.Item("01. Dashboard")
     $tCount = [int]$excel.WorksheetFunction.CountIf($wb.Sheets.Item("06. Teacher Database").Range("A5:A200"), "T0??")
     $tLastRow = 4 + $tCount
+    $tTotRow = $tLastRow + 1
     # Remove existing charts if re-running
     while ($wsDash.ChartObjects().Count -gt 0) {
         $wsDash.ChartObjects().Item(1).Delete()
     }
 
     $chartSpecs = @(
-        @{ Title = "1. Course-wise Class Distribution"; Left = 10; Top = 540; Width = 360; Height = 210; Type = 51; Cat = "='22. Course Report'!B5:B9"; Val = "='22. Course Report'!E5:E9" },
-        @{ Title = "2. Subject-wise Class Distribution (BCS)"; Left = 385; Top = 540; Width = 360; Height = 210; Type = 57; Cat = "='23. Subject Report'!C5:C14"; Val = "='23. Subject Report'!F5:F14" },
-        @{ Title = "3. Teacher-wise 6M Workload"; Left = 10; Top = 765; Width = 360; Height = 230; Type = 57; Cat = "='21. Teacher Workload'!B5:B$tLastRow"; Val = "='21. Teacher Workload'!F5:F$tLastRow" },
-        @{ Title = "4. Monthly Class Schedule Progress"; Left = 385; Top = 765; Width = 360; Height = 230; Type = 51; Cat = "='20. Class Tracker'!A14:A19"; Val = "='20. Class Tracker'!B14:B19" },
-        @{ Title = "5. Book Completion Progress (%)"; Left = 10; Top = 1010; Width = 360; Height = 210; Type = 57; Cat = "='24. Book & Chapter Report'!B5:B14"; Val = "='24. Book & Chapter Report'!J5:J14" },
-        @{ Title = "6. Course Completion Percentage"; Left = 385; Top = 1010; Width = 360; Height = 210; Type = 51; Cat = "='22. Course Report'!B5:B9"; Val = "='22. Course Report'!K5:K9" },
-        @{ Title = "7. Room Utilization (%)"; Left = 10; Top = 1235; Width = 735; Height = 210; Type = 51; Cat = "='25. Room Report'!B5:B9"; Val = "='25. Room Report'!K5:K9" }
+        @{ Title = "1. Course-wise Class Distribution"; Left = 10; Top = 540; Width = 360; Height = 210; Type = 51; Cat = "='22. Course Report'!B5:B9"; Val = "='22. Course Report'!E5:E9"; Name1 = "Scheduled" },
+        @{ Title = "2. Subject-wise Class Distribution (BCS)"; Left = 385; Top = 540; Width = 360; Height = 210; Type = 57; Cat = "='23. Subject Report'!C5:C14"; Val = "='23. Subject Report'!F5:F14"; Name1 = "Scheduled" },
+        @{ Title = "3. Weekday Available Teachers (OK Count)"; Left = 10; Top = 765; Width = 360; Height = 230; Type = 51; Cat = "='08. Teacher Availability'!C4:I4"; Val = "='08. Teacher Availability'!C$tTotRow:I$tTotRow"; Name1 = "OK Teachers" },
+        @{ Title = "4. Monthly Class Schedule Progress"; Left = 385; Top = 765; Width = 360; Height = 230; Type = 51; Cat = "='20. Class Tracker'!A14:A19"; Val = "='20. Class Tracker'!B14:B19"; Name1 = "Scheduled" },
+        @{ Title = "5. Book Completion Progress (%)"; Left = 10; Top = 1010; Width = 360; Height = 210; Type = 57; Cat = "='24. Book & Chapter Report'!B5:B14"; Val = "='24. Book & Chapter Report'!J5:J14"; Name1 = "% Done" },
+        @{ Title = "6. Course Completion Percentage"; Left = 385; Top = 1010; Width = 360; Height = 210; Type = 51; Cat = "='22. Course Report'!B5:B9"; Val = "='22. Course Report'!K5:K9"; Name1 = "% Done" },
+        @{ Title = "7. Course Scheduled vs Unscheduled Queue"; Left = 10; Top = 1235; Width = 735; Height = 210; Type = 51; Cat = "='01. Dashboard'!I26:I30"; Val = "='01. Dashboard'!K26:K30"; Name1 = "Scheduled"; Val2 = "='01. Dashboard'!L26:L30"; Name2 = "Unscheduled" }
     )
 
     foreach ($cs in $chartSpecs) {
@@ -77,12 +78,20 @@ try {
         $s = $ch.SeriesCollection().NewSeries()
         $s.XValues = $cs.Cat
         $s.Values = $cs.Val
-        $s.Name = $cs.Title
+        $s.Name = $cs.Name1
+        if ($cs.ContainsKey("Val2")) {
+            $s2 = $ch.SeriesCollection().NewSeries()
+            $s2.XValues = $cs.Cat
+            $s2.Values = $cs.Val2
+            $s2.Name = $cs.Name2
+            $ch.HasLegend = $true
+        } else {
+            $ch.HasLegend = $false
+        }
         $ch.HasTitle = $true
         $ch.ChartTitle.Text = $cs.Title
         $ch.ChartTitle.Font.Size = 10
         $ch.ChartTitle.Font.Bold = $true
-        $ch.HasLegend = $false
     }
 
     $wb.Save()
