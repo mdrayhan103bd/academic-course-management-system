@@ -227,7 +227,7 @@ export function validateDatabase(db: AcademicDB): {
       courseName: 'All Courses',
       teacherName: `${unvAvailCount} Teachers`,
       roomName: '—',
-      description: 'Updated Teacher Availability image was not present locally; weekday cells marked Unverified.',
+      description: 'Fujail Sir Thursday cell blank in uploaded availability sheet; marked Unverified.',
       suggestion: 'Upload teacher image and mark OK / - in Teacher Availability'
     });
   }

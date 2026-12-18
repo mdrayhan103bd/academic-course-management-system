@@ -240,6 +240,7 @@ export interface ClassSession {
   sessionNumber: number;
   originalRoutineId: string;
   modificationReference: string;
+  batchTrack?: 'Sat-Mon-Wed' | 'Sun-Tue-Thu' | 'Fri-Sat';
   classStatus: 'Planned' | 'Completed' | 'Cancelled' | 'Rescheduled' | 'Pending';
   completionDate: string;
   actualDuration: string | number;
@@ -302,7 +303,7 @@ export interface AcademicDB {
   rooms: Room[];
   holidays: Holiday[];
   calendarDays: { dayIndex: number; date: string; weekday: Weekday; month: string; isHoliday: boolean; holidayName: string }[];
-  weeklyRoutine: { slotId: string; weekday: string; periodId: string; courseId: string; subjectId: string; teacherId: string; roomId: string; bookId: string }[];
+  weeklyRoutine: { slotId: string; weekday: string; batchTrack?: string; periodId: string; courseId: string; subjectId: string; teacherId: string; roomId: string; bookId: string }[];
   classSessions: ClassSession[];
   shortCourseSessions: ShortCourseSession[];
   unscheduledClasses: { unschedId: string; date: string; periodId: string; courseId: string; subjectId: string; reason: string }[];

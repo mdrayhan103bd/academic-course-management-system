@@ -44,7 +44,7 @@ export default function HomePage() {
       <div className="min-h-screen flex items-center justify-center bg-[#F4F6F9]">
         <div className="text-center space-y-2">
           <div className="w-10 h-10 border-4 border-[#1B365D] border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-sm font-semibold text-[#1B365D]">Loading 6-Month Academic Database (3,258 Sessions & 893 TOC Topics)...</p>
+          <p className="text-sm font-semibold text-[#1B365D]">Loading 6-Month Academic Database (6 Courses • 3 Batch Tracks • 893 Topics)...</p>
         </div>
       </div>
     );

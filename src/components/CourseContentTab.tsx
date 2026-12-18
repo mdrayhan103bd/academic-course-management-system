@@ -165,9 +165,9 @@ export default function CourseContentTab({
     return map;
   }, [db.classSessions]);
 
-  // Course books
+  // Course books (C02 BCS 53rd shares C01 BCS Word syllabus books)
   const courseBooks = useMemo(
-    () => db.books.filter(b => b.courseId === selectedCourseId),
+    () => db.books.filter(b => b.courseId === selectedCourseId || (selectedCourseId === 'C02' && b.courseId === 'C01')),
     [db.books, selectedCourseId]
   );
 
@@ -244,12 +244,23 @@ export default function CourseContentTab({
     for (const b of db.books) {
       const cur = map.get(b.courseId);
       if (cur) cur.books++;
+      if (b.courseId === 'C01') {
+        const c02 = map.get('C02');
+        if (c02) c02.books++;
+      }
     }
     for (const t of db.topics) {
       const cur = map.get(t.courseId);
       if (cur) {
         cur.topics++;
         cur.subTopics += t.subTopics?.length || 0;
+      }
+      if (t.courseId === 'C01') {
+        const c02 = map.get('C02');
+        if (c02) {
+          c02.topics++;
+          c02.subTopics += t.subTopics?.length || 0;
+        }
       }
     }
     return map;
@@ -622,7 +633,7 @@ export default function CourseContentTab({
         </div>
 
         {/* Step 1: Course Selector Pills */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 mt-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 mt-4">
           {db.courses.map(c => {
             const st = courseStatsMap.get(c.courseId) || { books: 0, topics: 0, subTopics: 0 };
             const active = selectedCourseId === c.courseId;

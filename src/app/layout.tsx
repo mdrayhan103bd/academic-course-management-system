@@ -4,7 +4,7 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'Academic & Course Management System | 6-Month Executive Console',
   description:
-    'Complete 6-Month Academic & Course Management System synchronized with Excel 2021 & Firebase Cloud Firestore (5 Main Courses, 2 Short Courses, 5 Classrooms, 3,258 Classes, TOC & Conflict Engine).'
+    'Complete 6-Month Academic & Course Management System synchronized with Excel 2021 & Firebase Cloud Firestore (6 Main Courses, 3 Batch Tracks, 5 Classrooms, TOC & Conflict Engine).'
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

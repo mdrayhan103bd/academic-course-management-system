@@ -88,7 +88,8 @@ export default function AcademicApp({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [editingSession, setEditingSession] = useState<ClassSession | null>(null);
-  const [weeklyViewMode, setWeeklyViewMode] = useState<'grid' | 'list'>('grid');
+  const [weeklyViewMode, setWeeklyViewMode] = useState<'grid' | 'list' | 'pattern'>('grid');
+  const [weeklyTrackFilter, setWeeklyTrackFilter] = useState<'All' | 'Sat-Mon-Wed' | 'Sun-Tue-Thu' | 'Fri-Sat'>('All');
   const [exportingExcel, setExportingExcel] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
 
@@ -902,9 +903,48 @@ export default function AcademicApp({
       const cName = courseMap.get(s.courseId)?.courseName.toLowerCase() || '';
       const subName = subjectMap.get(s.subjectId)?.subjectName.toLowerCase() || '';
       const tName = teacherMap.get(s.teacherId)?.teacherName.toLowerCase() || '';
-      return s.classId.toLowerCase().includes(q) || s.scheduledDate.includes(q) || cName.includes(q) || subName.includes(q) || tName.includes(q);
+      const bt = (s.batchTrack || '').toLowerCase();
+      return s.classId.toLowerCase().includes(q) || s.scheduledDate.includes(q) || cName.includes(q) || subName.includes(q) || tName.includes(q) || bt.includes(q);
     });
   }, [filteredSessions, sessSearch, onlyConflicts, validation.sessionSeverity, courseMap, subjectMap, teacherMap]);
+
+  // 6-Month Course Pattern blocks (Course -> Track -> Date) matching uploaded tab layout
+  const patternCourseBlocks = useMemo(() => {
+    const bMap = new Map<string, {
+      courseId: string;
+      courseName: string;
+      batchTrack: string;
+      date: string;
+      weekday: string;
+      roomName: string;
+      teacherName: string;
+      subjectName: string;
+      periods: Set<string>;
+    }>();
+    for (const s of db.classSessions) {
+      if (s.classStatus === 'Cancelled') continue;
+      const bt = s.batchTrack || 'Sat-Mon-Wed';
+      if (weeklyCourse !== 'All' && s.courseId !== weeklyCourse) continue;
+      if (weeklyTrackFilter !== 'All' && bt !== weeklyTrackFilter) continue;
+      const k = `${s.courseId}|${bt}|${s.scheduledDate}`;
+      if (!bMap.has(k)) {
+        const dt = new Date(s.scheduledDate + 'T00:00:00Z');
+        bMap.set(k, {
+          courseId: s.courseId,
+          courseName: courseMap.get(s.courseId)?.courseName || s.courseId,
+          batchTrack: bt,
+          date: s.scheduledDate,
+          weekday: dt.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }),
+          roomName: roomMap.get(s.roomId)?.roomName || s.roomId,
+          teacherName: teacherMap.get(s.teacherId)?.teacherName || s.teacherId,
+          subjectName: subjectMap.get(s.subjectId)?.subjectName || s.subjectId,
+          periods: new Set()
+        });
+      }
+      bMap.get(k)!.periods.add(s.periodId);
+    }
+    return [...bMap.values()].sort((a, b) => a.courseId.localeCompare(b.courseId) || a.date.localeCompare(b.date));
+  }, [db.classSessions, weeklyCourse, weeklyTrackFilter, courseMap, roomMap, teacherMap, subjectMap]);
 
   const activeTabLabel = navItems.find(n => n.key === tab)?.label || 'Executive Dashboard';
 
@@ -1116,11 +1156,11 @@ export default function AcademicApp({
             <div className="flex items-start gap-2">
               <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <div>
-                <span className="font-bold">Source Verification Notice:</span> 5 local <code>.docx</code> files extracted (639 chapters, 893 topics) & <b>{db.teachers.length} Teachers Verified</b> from uploaded schedule image (Strict OK Only).
-                <span className="font-semibold"> Bank Job Word TOC</span> & Fujail Sir&apos;s blank Thursday remain <Badge text="Unverified" />.
+                <span className="font-bold">Source Verification Notice:</span> <b>6 Main Courses</b> ({db.courses.filter(c => c.courseType === 'Main').map(c => c.courseName).join(', ')}) configured with <b>3 Batch Tracks</b> (<code>Sat-Mon-Wed</code>, <code>Sun-Tue-Thu</code>, auto-filled <code>Fri-Sat</code>) &amp; <b>{db.teachers.length} Verified Teachers</b> (Strict OK Only).
+                <span className="font-semibold"> Bank Job Word TOC</span> &amp; Fujail Sir&apos;s blank Thursday remain <Badge text="Unverified" />.
                 {db.unscheduledClasses.length > 0 && (
                   <span className="ml-1 font-semibold text-amber-800">
-                    • {db.unscheduledClasses.length} I.A classes in Unscheduled Queue (Alamin Thu + Avro Fri/Sat = 77 OK days cap).
+                    • {db.unscheduledClasses.length} queued slots (5-classroom R101–R105 capacity across 6 concurrent courses).
                   </span>
                 )}
               </div>
@@ -1168,13 +1208,17 @@ export default function AcademicApp({
           />
         )}
 
-        {/* WEEKLY ROUTINE TAB (7x4 Grid + List View + Print) */}
+        {/* WEEKLY ROUTINE TAB (7x4 Grid + List View + 6-Month Course Pattern Plans) */}
         {tab === 'weekly' && (
           <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="font-bold text-[#1B365D] text-base">Weekly Routine (শনিবার – শুক্রবার | ১২৬ স্লট)</h2>
-                <p className="text-xs text-slate-500">5 Classrooms • Weekly Template & Print View</p>
+                <h2 className="font-bold text-[#1B365D] text-base">
+                  Weekly Routine &amp; 3-Track Course Pattern (শনিবার – শুক্রবার | {db.weeklyRoutine.length} স্লট)
+                </h2>
+                <p className="text-xs text-slate-500">
+                  5 Classrooms • Sat-Mon-Wed / Sun-Tue-Thu / Fri-Sat 3-Track Rotation across all 6 Main Courses
+                </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-xs no-print">
                 <div className="flex bg-slate-100 p-1 rounded-lg border border-slate-200">
@@ -1188,7 +1232,13 @@ export default function AcademicApp({
                     onClick={() => setWeeklyViewMode('list')}
                     className={`px-2.5 py-1 rounded font-semibold ${weeklyViewMode === 'list' ? 'bg-white text-[#1B365D] shadow-xs' : 'text-slate-600'}`}
                   >
-                    126-Slot List
+                    {db.weeklyRoutine.length}-Slot List
+                  </button>
+                  <button
+                    onClick={() => setWeeklyViewMode('pattern')}
+                    className={`px-2.5 py-1 rounded font-semibold ${weeklyViewMode === 'pattern' ? 'bg-[#1B365D] text-white shadow-xs' : 'text-slate-600'}`}
+                  >
+                    6M Course Pattern (3 Tracks)
                   </button>
                 </div>
                 {weeklyViewMode === 'list' && (
@@ -1197,8 +1247,16 @@ export default function AcademicApp({
                     {WEEKDAYS.map(d => <option key={d} value={d}>{d}</option>)}
                   </select>
                 )}
+                {weeklyViewMode === 'pattern' && (
+                  <select value={weeklyTrackFilter} onChange={e => setWeeklyTrackFilter(e.target.value as 'All' | 'Sat-Mon-Wed' | 'Sun-Tue-Thu' | 'Fri-Sat')} className="border rounded-lg px-2.5 py-1.5 bg-sky-50 font-semibold text-[#1B365D]">
+                    <option value="All">All 3 Batch Tracks</option>
+                    <option value="Sat-Mon-Wed">Track A (Sat, Mon, Wed)</option>
+                    <option value="Sun-Tue-Thu">Track B (Sun, Tue, Thu)</option>
+                    <option value="Fri-Sat">Track C (Fri, Sat)</option>
+                  </select>
+                )}
                 <select value={weeklyCourse} onChange={e => setWeeklyCourse(e.target.value)} className="border rounded-lg px-2.5 py-1.5 bg-amber-50 font-semibold">
-                  <option value="All">All Courses</option>
+                  <option value="All">All 6 Courses</option>
                   {db.courses.filter(c => c.courseType === 'Main').map(c => <option key={c.courseId} value={c.courseId}>{c.courseName}</option>)}
                 </select>
                 <button
@@ -1210,7 +1268,79 @@ export default function AcademicApp({
               </div>
             </div>
 
-            {weeklyViewMode === 'grid' ? (
+            {weeklyViewMode === 'pattern' ? (
+              <div className="space-y-5">
+                {db.courses
+                  .filter(c => c.courseType === 'Main' && (weeklyCourse === 'All' || c.courseId === weeklyCourse))
+                  .map(mc => {
+                    const trackList: ('Sat-Mon-Wed' | 'Sun-Tue-Thu' | 'Fri-Sat')[] =
+                      weeklyTrackFilter === 'All' ? ['Sat-Mon-Wed', 'Sun-Tue-Thu', 'Fri-Sat'] : [weeklyTrackFilter];
+                    return (
+                      <div key={mc.courseId} className="border border-slate-200 rounded-xl overflow-hidden">
+                        <div className="bg-[#1B365D] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold text-sm">{mc.courseName} — 6-Month Pattern Schedule</span>
+                          <span className="text-[11px] text-sky-200">{mc.remarks}</span>
+                        </div>
+                        <div className="divide-y divide-slate-200">
+                          {trackList.map(bt => {
+                            const rows = patternCourseBlocks.filter(b => b.courseId === mc.courseId && b.batchTrack === bt);
+                            const btTitle =
+                              bt === 'Sat-Mon-Wed'
+                                ? '(Saturday, Monday, Wednesday)'
+                                : bt === 'Sun-Tue-Thu'
+                                ? '(Sunday, Tuesday, Thursday)'
+                                : '(Friday, Saturday)';
+                            return (
+                              <div key={bt} className="p-3 bg-white">
+                                <div className="flex items-center justify-between mb-2">
+                                  <h3 className="font-bold text-xs text-[#1B365D]">
+                                    {mc.courseName} {btTitle}
+                                  </h3>
+                                  <span className="text-[11px] font-semibold bg-sky-50 text-sky-800 border border-sky-200 px-2 py-0.5 rounded-full">
+                                    {rows.length} Class Days • {rows.reduce((acc, r) => acc + r.periods.size, 0)} Sessions
+                                  </span>
+                                </div>
+                                <div className="overflow-x-auto max-h-72 overflow-y-auto border border-slate-200 rounded-lg">
+                                  <table className="w-full text-[11px]">
+                                    <thead className="sticky top-0 bg-slate-700 text-white">
+                                      <tr>
+                                        <th className="p-1.5 text-center">Date</th>
+                                        <th className="p-1.5 text-center">Days</th>
+                                        <th className="p-1.5 text-left">Teachers Name</th>
+                                        <th className="p-1.5 text-left">Subjects</th>
+                                        <th className="p-1.5 text-center">Room</th>
+                                        <th className="p-1.5 text-center">3:00 PM</th>
+                                        <th className="p-1.5 text-center">5:00 PM</th>
+                                        <th className="p-1.5 text-center">7:00 PM</th>
+                                        <th className="p-1.5 text-center">9:00 PM</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {rows.map((r, i) => (
+                                        <tr key={`${r.date}-${i}`} className="border-b border-slate-100 hover:bg-slate-50">
+                                          <td className="p-1.5 text-center font-mono">{r.date}</td>
+                                          <td className="p-1.5 text-center font-semibold">{r.weekday}</td>
+                                          <td className="p-1.5 font-semibold text-[#1B365D]">{r.teacherName}</td>
+                                          <td className="p-1.5">{r.subjectName}</td>
+                                          <td className="p-1.5 text-center">{r.roomName}</td>
+                                          <td className="p-1.5 text-center"><Badge text={r.periods.has('P1') ? 'OK' : '-'} /></td>
+                                          <td className="p-1.5 text-center"><Badge text={r.periods.has('P2') ? 'OK' : '-'} /></td>
+                                          <td className="p-1.5 text-center"><Badge text={r.periods.has('P3') ? 'OK' : '-'} /></td>
+                                          <td className="p-1.5 text-center"><Badge text={r.periods.has('P4') ? 'OK' : '-'} /></td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            ) : weeklyViewMode === 'grid' ? (
               <div className="overflow-x-auto">
                 <table className="w-full text-[11px] border-collapse min-w-[900px]">
                   <thead>
@@ -1436,7 +1566,7 @@ export default function AcademicApp({
           <div className="space-y-4">
             <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
               <h2 className="font-bold text-[#1B365D] text-base mb-3">Course Quota Validation (SUM(Approved) = Course Total)</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
                 {db.courses.filter(c => c.courseType === 'Main').map(c => {
                   const sumApp = db.classDistribution.filter(d => d.courseId === c.courseId).reduce((acc, d) => acc + d.approvedClasses, 0);
                   const diff = sumApp - c.sixMonthTarget;
@@ -1707,7 +1837,7 @@ export default function AcademicApp({
 
             <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-4 overflow-x-auto">
               <div>
-                <h3 className="font-bold text-[#1B365D] text-sm">Short Course Slots (Excluded from 3,258 Main Target, Shares Conflict Engine)</h3>
+                <h3 className="font-bold text-[#1B365D] text-sm">Short Course Slots (Excluded from {db.meta.mainCoursesTarget.toLocaleString()} Main Target, Shares Conflict Engine)</h3>
                 <p className="text-xs text-slate-500">Add or update Short Course sessions below (requires Firebase Auth sign-in; auto-checks room & teacher double-booking).</p>
               </div>
               <form onSubmit={handleAddShortCourse} className="grid grid-cols-2 sm:grid-cols-7 gap-2 text-xs bg-slate-50 p-3 rounded-lg border border-slate-200">
@@ -1924,7 +2054,7 @@ export default function AcademicApp({
             <h2 className="font-bold text-[#1B365D] text-lg">ব্যবহারকারী নির্দেশিকা (Complete User Guide — Bangla)</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs leading-relaxed">
               {[
-                ['Section A: সিস্টেম পরিচিতি', `৫টি মেইন কোর্স (BCS, Bank Job, Primary, NTRCA, ১১–২০তম গ্রেড), ২টি শর্ট কোর্স, ${db.teachers.length} জন শিক্ষক (আপডেটেড প্রাপ্যতা ইমেজ থেকে ভেরিফাইড), ৫টি রুম (Room 101–105), ৪৪টি বই, ৬৩৯টি অধ্যায় ও ৮৯৩টি টপিকসহ ১৮১ দিনের সম্পূর্ণ রুটিন ও ট্র্যাকিং।`],
+                ['Section A: সিস্টেম পরিচিতি', `৬টি মেইন কোর্স (54th BCS, BCS 53rd, Primary, NTRCA, ১১–২০তম গ্রেড, Bank Job) — প্রতিটিতে ৩টি সাপ্তাহিক ব্যাচ প্যাটার্ন (Sat-Mon-Wed, Sun-Tue-Thu, Fri-Sat), ২টি শর্ট কোর্স, ${db.teachers.length} জন ভেরিফাইড শিক্ষক, ৫টি রুম (Room 101–105), ${db.books.length}টি বই, ${db.chapters.length}টি অধ্যায় ও ${db.topics.length}টি টপিকসহ ১৮১ দিনের সম্পূর্ণ রুটিন।`],
                 ['Section B: প্রাথমিক সেটআপ', 'Courses, Holidays & Setup ট্যাবে বা Excel-এর 03. Setup শিটে তারিখ, ৪টি পিরিয়ড (03:00–11:00 PM/AM), এবং কোর্সভিত্তিক সময়সীমা কনফিগারযোগ্য।'],
                 ['Section C: বই ও সূচিপত্র', '৫টি Word ফাইল থেকে সম্পূর্ণ সূচিপত্র কোনো ডুপ্লিকেট বা অধ্যায় বাদ না দিয়ে Books & TOC মডিউলে সংরক্ষিত।'],
                 ['Section D: ক্লাস বণ্টন', 'Class Distribution-এ Approved Classes পরিবর্তন করলে SUM(Approved) = 724 / 362 যাচাই করে।'],

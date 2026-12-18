@@ -87,13 +87,19 @@ export default function DashboardTab({
         const first = list[0];
         return {
           courseName: c.courseName,
-          teacherName: first ? teacherMap.get(first.teacherId)?.teacherName || first.teacherId : '—',
-          subjectName: first ? subjectMap.get(first.subjectId)?.subjectName || first.subjectId : '—',
+          teacherName: first ? teacherMap.get(first.teacherId)?.teacherName || first.teacherId : 'Rest / Deferred',
+          subjectName: first ? subjectMap.get(first.subjectId)?.subjectName || first.subjectId : '5-Room Rotation Off',
+          batchTrack: first?.batchTrack || '',
           count: list.length
         };
       });
     return { total: todayList.length, done, byCourse };
   }, [db.classSessions, db.courses, dailyDate, teacherMap, subjectMap]);
+
+  const mainCoursesCount = useMemo(
+    () => db.courses.filter(c => c.courseType === 'Main').length,
+    [db.courses]
+  );
 
   const subjectReportRows = useMemo(() => {
     return db.subjects
@@ -216,15 +222,18 @@ export default function DashboardTab({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 mt-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5 mt-4">
           {todaySummary.byCourse.map(item => (
-            <div key={item.courseName} className="rounded-xl bg-white/10 backdrop-blur border border-white/15 p-3">
-              <div className="flex items-center justify-between text-xs font-bold text-sky-200">
-                <span>{item.courseName}</span>
-                <span className="bg-white/15 px-1.5 py-0.5 rounded text-[10px]">{item.count} cls</span>
+            <div key={item.courseName} className={`rounded-xl backdrop-blur border p-3 ${item.count > 0 ? 'bg-white/10 border-white/15' : 'bg-white/5 border-white/10 opacity-75'}`}>
+              <div className="flex items-center justify-between text-xs font-bold text-sky-200 gap-1">
+                <span className="truncate">{item.courseName}</span>
+                <span className="bg-white/15 px-1.5 py-0.5 rounded text-[10px] shrink-0">{item.count} cls</span>
               </div>
               <div className="font-bold text-sm text-white mt-1 truncate">{item.teacherName}</div>
               <div className="text-[11px] text-slate-300 truncate">{item.subjectName}</div>
+              {item.batchTrack && (
+                <div className="text-[10px] text-sky-300/90 font-semibold mt-0.5 truncate">{item.batchTrack}</div>
+              )}
             </div>
           ))}
         </div>
@@ -250,7 +259,7 @@ export default function DashboardTab({
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
           <select value={fCourse} onChange={e => setFCourse(e.target.value)} className="border border-slate-200 rounded-xl px-2.5 py-2 bg-slate-50 font-medium">
-            <option value="All">Course: All (7)</option>
+            <option value="All">Course: All ({db.courses.length})</option>
             {db.courses.map(c => <option key={c.courseId} value={c.courseName}>{c.courseName}</option>)}
           </select>
           <select value={fSubject} onChange={e => setFSubject(e.target.value)} className="border border-slate-200 rounded-xl px-2.5 py-2 bg-slate-50 font-medium">
@@ -282,7 +291,7 @@ export default function DashboardTab({
           {
             label: 'Total Scheduled (6M)',
             val: metrics.total.toLocaleString(),
-            sub: `${db.setup.totalCalendarDays} Days • 5 Main Courses`,
+            sub: `${db.setup.totalCalendarDays} Days • ${mainCoursesCount} Main Courses`,
             icon: <GraduationCap className="w-5 h-5 text-sky-700" />,
             bg: 'bg-sky-50',
             target: 'sessions' as const
@@ -314,7 +323,7 @@ export default function DashboardTab({
           {
             label: 'Courses & Short Slots',
             val: `${db.courses.length}`,
-            sub: '5 Main + Configurable Short',
+            sub: `${mainCoursesCount} Main (3 Tracks) + Short`,
             icon: <GraduationCap className="w-5 h-5 text-[#1B365D]" />,
             bg: 'bg-slate-100',
             target: 'setup' as const
@@ -581,7 +590,7 @@ export default function DashboardTab({
 
           <div className="rounded-xl bg-amber-50/90 border border-amber-200 p-2.5 text-xs space-y-1.5">
             <div className="flex items-center justify-between font-bold text-amber-900">
-              <span>অমীমাংসিত I.A ক্লাস Queue</span>
+              <span>অমীমাংসিত ক্লাস Queue (5-Room Cap)</span>
               <span className="bg-amber-200/80 text-amber-950 px-2 py-0.5 rounded-full text-[11px]">
                 {db.unscheduledClasses.length} Slots
               </span>

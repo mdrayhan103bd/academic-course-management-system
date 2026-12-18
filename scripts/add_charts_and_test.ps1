@@ -56,19 +56,27 @@ try {
     $tCount = [int]$excel.WorksheetFunction.CountIf($wb.Sheets.Item("06. Teacher Database").Range("A5:A200"), "T0??")
     $tLastRow = 4 + $tCount
     $tTotRow = $tLastRow + 1
+    $cMainCount = [int]$excel.WorksheetFunction.CountIf($wb.Sheets.Item("04. Course Database").Range("C5:C50"), "Main")
+    $cCount = [int]$excel.WorksheetFunction.CountIf($wb.Sheets.Item("04. Course Database").Range("C5:C50"), "<>")
+    $cTotRow = 4 + $cCount + 1
+    $cMainEnd = 4 + $cMainCount
+    $uDashEnd = 25 + $cMainCount
+    $subCount = [int]$excel.WorksheetFunction.CountIf($wb.Sheets.Item("05. Subject Database").Range("A5:A200"), "SUB-*")
+    $subLastRow = 4 + $subCount
+
     # Remove existing charts if re-running
     while ($wsDash.ChartObjects().Count -gt 0) {
         $wsDash.ChartObjects().Item(1).Delete()
     }
 
     $chartSpecs = @(
-        @{ Title = "1. Course-wise Class Distribution"; Left = 10; Top = 540; Width = 360; Height = 210; Type = 51; Cat = "='22. Course Report'!B5:B9"; Val = "='22. Course Report'!E5:E9"; Name1 = "Scheduled" },
-        @{ Title = "2. Subject-wise Class Distribution (BCS)"; Left = 385; Top = 540; Width = 360; Height = 210; Type = 57; Cat = "='23. Subject Report'!C5:C14"; Val = "='23. Subject Report'!F5:F14"; Name1 = "Scheduled" },
-        @{ Title = "3. Weekday Available Teachers (OK Count)"; Left = 10; Top = 765; Width = 360; Height = 230; Type = 51; Cat = "='08. Teacher Availability'!C4:I4"; Val = "='08. Teacher Availability'!C$tTotRow:I$tTotRow"; Name1 = "OK Teachers" },
-        @{ Title = "4. Monthly Class Schedule Progress"; Left = 385; Top = 765; Width = 360; Height = 230; Type = 51; Cat = "='20. Class Tracker'!A14:A19"; Val = "='20. Class Tracker'!B14:B19"; Name1 = "Scheduled" },
-        @{ Title = "5. Book Completion Progress (%)"; Left = 10; Top = 1010; Width = 360; Height = 210; Type = 57; Cat = "='24. Book & Chapter Report'!B5:B14"; Val = "='24. Book & Chapter Report'!J5:J14"; Name1 = "% Done" },
-        @{ Title = "6. Course Completion Percentage"; Left = 385; Top = 1010; Width = 360; Height = 210; Type = 51; Cat = "='22. Course Report'!B5:B9"; Val = "='22. Course Report'!K5:K9"; Name1 = "% Done" },
-        @{ Title = "7. Course Scheduled vs Unscheduled Queue"; Left = 10; Top = 1235; Width = 735; Height = 210; Type = 51; Cat = "='01. Dashboard'!I26:I30"; Val = "='01. Dashboard'!K26:K30"; Name1 = "Scheduled"; Val2 = "='01. Dashboard'!L26:L30"; Name2 = "Unscheduled" }
+        @{ Title = "1. Course-wise Class Distribution"; Left = 10; Top = 565; Width = 360; Height = 210; Type = 51; Cat = "='22. Course Report'!B5:B$cMainEnd"; Val = "='22. Course Report'!E5:E$cMainEnd"; Name1 = "Scheduled" },
+        @{ Title = "2. Subject-wise Class Distribution (54th BCS)"; Left = 385; Top = 565; Width = 360; Height = 210; Type = 57; Cat = "='23. Subject Report'!C5:C14"; Val = "='23. Subject Report'!F5:F14"; Name1 = "Scheduled" },
+        @{ Title = "3. Weekday Available Teachers (OK Count)"; Left = 10; Top = 790; Width = 360; Height = 230; Type = 51; Cat = "='08. Teacher Availability'!C4:I4"; Val = "='08. Teacher Availability'!C$tTotRow:I$tTotRow"; Name1 = "OK Teachers" },
+        @{ Title = "4. Monthly Class Schedule Progress"; Left = 385; Top = 790; Width = 360; Height = 230; Type = 51; Cat = "='20. Class Tracker'!A14:A19"; Val = "='20. Class Tracker'!B14:B19"; Name1 = "Scheduled" },
+        @{ Title = "5. Book Completion Progress (%)"; Left = 10; Top = 1035; Width = 360; Height = 210; Type = 57; Cat = "='24. Book & Chapter Report'!B5:B14"; Val = "='24. Book & Chapter Report'!J5:J14"; Name1 = "% Done" },
+        @{ Title = "6. Course Completion Percentage"; Left = 385; Top = 1035; Width = 360; Height = 210; Type = 51; Cat = "='22. Course Report'!B5:B$cMainEnd"; Val = "='22. Course Report'!K5:K$cMainEnd"; Name1 = "% Done" },
+        @{ Title = "7. Course Scheduled vs Unscheduled Queue"; Left = 10; Top = 1260; Width = 735; Height = 210; Type = 51; Cat = "='01. Dashboard'!I26:I$uDashEnd"; Val = "='01. Dashboard'!K26:K$uDashEnd"; Name1 = "Scheduled"; Val2 = "='01. Dashboard'!L26:L$uDashEnd"; Name2 = "Unscheduled" }
     )
 
     foreach ($cs in $chartSpecs) {
@@ -118,26 +126,23 @@ try {
     $daysVal = [int]$wsSetup.Range("C7").Value2
     Add-TestResult "Test 01" "Calendar 181 Days (01 Nov 2026 - 30 Apr 2027)" ($daysVal -eq 181) "Setup!C7 = $daysVal days"
 
-    # Test 2: Course Target Totals = 724, 362, 724, 724, 724 (Sum = 3,258) & Scheduled + Unscheduled = 3,258
-    $t1 = [int]$wsCourse.Range("J5").Value2
-    $t2 = [int]$wsCourse.Range("J6").Value2
-    $t3 = [int]$wsCourse.Range("J7").Value2
-    $t4 = [int]$wsCourse.Range("J8").Value2
-    $t5 = [int]$wsCourse.Range("J9").Value2
-    $tTot = [int]$wsCourse.Range("J12").Value2
-    $c1 = [int]$wsCourse.Range("K5").Value2
-    $c2 = [int]$wsCourse.Range("K6").Value2
-    $c3 = [int]$wsCourse.Range("K7").Value2
-    $c4 = [int]$wsCourse.Range("K8").Value2
-    $c5 = [int]$wsCourse.Range("K9").Value2
-    $cTot = [int]$wsCourse.Range("K12").Value2
+    # Test 2: Course Target Totals across all 6 Main Courses (Sum = 3,982) & Scheduled + Unscheduled = 3,982
+    $tVals = @()
+    $cVals = @()
+    for ($ci = 0; $ci -lt $cMainCount; $ci++) {
+        $rN = 5 + $ci
+        $tVals += [int]$wsCourse.Range("J$rN").Value2
+        $cVals += [int]$wsCourse.Range("K$rN").Value2
+    }
+    $tTot = [int]$wsCourse.Range("J$cTotRow").Value2
+    $cTot = [int]$wsCourse.Range("K$cTotRow").Value2
     $uStart = [int]$wsUnsched.Range("B4").Value2
-    $t2Pass = ($tTot -eq 3258 -and $c2 -eq 362 -and ($cTot + $uStart) -eq 3258)
-    Add-TestResult "Test 02" "Course Reconciliation (Target=3258, Scheduled=$cTot + Unscheduled=$uStart)" $t2Pass "Target=[$t1,$t2,$t3,$t4,$t5=$tTot] | Scheduled=[$c1,$c2,$c3,$c4,$c5=$cTot] | Unscheduled=$uStart"
+    $t2Pass = ($tTot -eq 3982 -and ($cTot + $uStart) -eq 3982)
+    Add-TestResult "Test 02" "Course Reconciliation (Target=$tTot, Scheduled=$cTot + Unscheduled=$uStart)" $t2Pass "Target=[$($tVals -join ',')=$tTot] | Scheduled=[$($cVals -join ',')=$cTot] | Unscheduled=$uStart"
 
-    # Test 3: Daily Schedule = 18 main classes/day
+    # Test 3: Daily Schedule (18-20 main classes/day across 5 rooms)
     $dToday = [int]$wsDaily.Range("G4").Value2
-    Add-TestResult "Test 03" "Daily Schedule (18 main classes on 2026-11-01)" ($dToday -eq 18) "Daily Routine!G4 = $dToday"
+    Add-TestResult "Test 03" "Daily Schedule ($dToday main classes on 2026-11-01 across 5 rooms)" ($dToday -ge 18 -and $dToday -le 20) "Daily Routine!G4 = $dToday"
 
     # Test 4: Teacher Conflict Detection (temporary edit -> verify -> restore)
     $origT = $wsSess.Range("D6").Value2
@@ -175,7 +180,7 @@ try {
     $wsSess.Range("S5").Value2 = "Completed"
     $excel.Calculate()
     $dashDone = [int]$wsDash.Range("C11").Value2
-    $subDone = [int]$excel.Evaluate("SUM('05. Subject Database'!J5:J44)")
+    $subDone = [int]$excel.Evaluate("SUM('05. Subject Database'!J5:J$subLastRow)")
     $teachDone = [int]$excel.Evaluate("SUM('06. Teacher Database'!I5:I$tLastRow)")
     $bookDone = [int]$excel.Evaluate("SUM('09. Book Database'!M15:M58)")
     $chapDone = [int]$excel.Evaluate("SUM('11. Chapter & Topic Database'!J5:J643)")
@@ -201,7 +206,7 @@ try {
     Add-TestResult "Test 08" "Manual Editing Updates Downstream Reports" ($afterR105Usage -eq ($origR105Usage + 1)) "Room Report R105 usage dynamically updated from $origR105Usage to $afterR105Usage"
 
     # Test 9: Short Course Isolation + Shared Conflict Check
-    $origMainTot = [int]$wsCourse.Range("K12").Value2
+    $origMainTot = [int]$wsCourse.Range("K$cTotRow").Value2
     $wsShort.Cells.Item(17, 2).Value2 = [double]$wsSess.Cells.Item(5, 9).Value2
     $wsShort.Cells.Item(17, 3).Value2 = "Short Course"
     $wsShort.Cells.Item(17, 4).Value2 = [string]$wsSess.Cells.Item(5, 10).Value2
@@ -210,7 +215,7 @@ try {
     $wsShort.Cells.Item(17, 10).Value2 = "Planned"
     $excel.Calculate()
     $scConf = $wsShort.Range("K17").Value2
-    $afterMainTot = [int]$wsCourse.Range("K12").Value2
+    $afterMainTot = [int]$wsCourse.Range("K$cTotRow").Value2
     $wsShort.Range("B17:G17").ClearContents()
     $wsShort.Range("I17:J17").ClearContents()
     $excel.Calculate()
@@ -226,8 +231,8 @@ try {
     $wsUnsched.Range("A$uTestRow").Value2 = "UNS-TEST"
     $wsUnsched.Range("B$uTestRow").Value2 = "2026-11-01"
     $wsUnsched.Range("C$uTestRow").Value2 = "P1"
-    $wsUnsched.Range("D$uTestRow").Value2 = "C02"
-    $wsUnsched.Range("E$uTestRow").Value2 = "SUB-11"
+    $wsUnsched.Range("D$uTestRow").Value2 = "C06"
+    $wsUnsched.Range("E$uTestRow").Value2 = "SUB-45"
     $wsUnsched.Range("F$uTestRow").Value2 = 1
     $wsUnsched.Range("G$uTestRow").Value2 = "Course time restriction (Bank Job disallowed in P1)"
     $excel.Calculate()
@@ -236,8 +241,9 @@ try {
     $excel.Calculate()
     Add-TestResult "Test 11" "Unscheduled Classes Handling & Explanation" ($uCnt -eq ($uBefore + 1)) "Unscheduled Classes!B4 tracked $uBefore existing + test row -> $uCnt total"
 
-    # Test 12: Formula Compatibility in Microsoft Excel 2021 (0 formula errors across all 32 sheets)
-    Add-TestResult "Test 12" "Microsoft Excel Formula Compatibility Scan (All 32 Sheets)" ($errCells.Count -eq 0) "Scanned all 32 worksheets; formula errors found = $($errCells.Count)"
+    # Test 12: Formula Compatibility in Microsoft Excel 2021 (0 formula errors across all sheets)
+    $sheetTotal = $wb.Sheets.Count
+    Add-TestResult "Test 12" "Microsoft Excel Formula Compatibility Scan (All $sheetTotal Sheets)" ($errCells.Count -eq 0) "Scanned all $sheetTotal worksheets; formula errors found = $($errCells.Count)"
 
     $wb.Close($false)
 } finally {

@@ -7,13 +7,13 @@
     },
     {
         "TestId":  "Test 02",
-        "Name":  "Course Reconciliation (Target=3258, Scheduled=2958 + Unscheduled=300)",
+        "Name":  "Course Reconciliation (Target=3982, Scheduled=3286 + Unscheduled=696)",
         "Result":  "PASS",
-        "Detail":  "Target=[724,362,724,724,724=3258] | Scheduled=[660,362,700,640,596=2958] | Unscheduled=300"
+        "Detail":  "Target=[724,724,724,724,724,362=3982] | Scheduled=[600,596,596,596,600,298=3286] | Unscheduled=696"
     },
     {
         "TestId":  "Test 03",
-        "Name":  "Daily Schedule (18 main classes on 2026-11-01)",
+        "Name":  "Daily Schedule (18 main classes on 2026-11-01 across 5 rooms)",
         "Result":  "PASS",
         "Detail":  "Daily Routine!G4 = 18"
     },
@@ -33,7 +33,7 @@
         "TestId":  "Test 06",
         "Name":  "Teacher Unavailable Weekday Detection (-)",
         "Result":  "PASS",
-        "Detail":  "CNF-04 detected 40 unavailable-day assignments when T013 Sunday set to \u0027-\u0027"
+        "Detail":  "CNF-04 detected 36 unavailable-day assignments when T015 Sunday set to \u0027-\u0027"
     },
     {
         "TestId":  "Test 07",
@@ -45,13 +45,13 @@
         "TestId":  "Test 08",
         "Name":  "Manual Editing Updates Downstream Reports",
         "Result":  "PASS",
-        "Detail":  "Room Report R105 usage dynamically updated from 362 to 363"
+        "Detail":  "Room Report R105 usage dynamically updated from 414 to 415"
     },
     {
         "TestId":  "Test 09",
         "Name":  "Short Course Operational Conflict + Main Quota Isolation",
         "Result":  "PASS",
-        "Detail":  "SC conflict=TEACHER CONFLICT, Main Scheduled remains 2958"
+        "Detail":  "SC conflict=TEACHER CONFLICT, Main Scheduled remains 3286"
     },
     {
         "TestId":  "Test 10",
@@ -63,12 +63,12 @@
         "TestId":  "Test 11",
         "Name":  "Unscheduled Classes Handling \u0026 Explanation",
         "Result":  "PASS",
-        "Detail":  "Unscheduled Classes!B4 tracked 300 existing + test row -\u003e 301 total"
+        "Detail":  "Unscheduled Classes!B4 tracked 696 existing + test row -\u003e 697 total"
     },
     {
         "TestId":  "Test 12",
-        "Name":  "Microsoft Excel Formula Compatibility Scan (All 32 Sheets)",
+        "Name":  "Microsoft Excel Formula Compatibility Scan (All 33 Sheets)",
         "Result":  "PASS",
-        "Detail":  "Scanned all 32 worksheets; formula errors found = 0"
+        "Detail":  "Scanned all 33 worksheets; formula errors found = 0"
     }
 ]

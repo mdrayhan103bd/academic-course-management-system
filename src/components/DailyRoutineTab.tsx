@@ -234,7 +234,8 @@ export default function DailyRoutineTab({
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <span className="font-semibold text-slate-500">Course Filter:</span>
             {['All', ...db.courses.filter(c => c.courseType === 'Main').map(c => c.courseId)].map(cid => {
-              const label = cid === 'All' ? 'All 5 Courses' : courseMap.get(cid)?.courseName || cid;
+              const mainCnt = db.courses.filter(c => c.courseType === 'Main').length;
+              const label = cid === 'All' ? `All ${mainCnt} Courses` : courseMap.get(cid)?.courseName || cid;
               return (
                 <button
                   key={cid}
@@ -252,8 +253,8 @@ export default function DailyRoutineTab({
           </div>
         </div>
 
-        {/* Today's 5 Course-Day Assignments Strip (1 Teacher / Subject per Course Today) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 pt-1">
+        {/* Today's Course-Day Assignments Strip (1 Teacher / Subject per Course Today) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5 pt-1">
           {courseDayCards.map(({ course, sessions, teacherName, subjectName, roomName, doneCount }) => (
             <div key={course.courseId} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 flex flex-col justify-between gap-2">
               <div>
@@ -449,7 +450,7 @@ export default function DailyRoutineTab({
               দৈনিক ক্লাস রুটিন ও উপস্থিতি শিট — DAILY ACADEMIC SCHEDULE
             </h1>
             <p className="text-xs text-slate-700">
-              ৬ মাসের কোর্স ম্যানেজমেন্ট সিস্টেম (BCS, Bank Job, Primary, NTRCA, ১১–২০তম গ্রেড ও Short Courses)
+              ৬ মাসের কোর্স ম্যানেজমেন্ট সিস্টেম (54th BCS, BCS 53rd, Primary, NTRCA, ১১–২০তম গ্রেড, Bank Job ও Short Courses)
             </p>
           </div>
           <div className="text-right text-xs">
