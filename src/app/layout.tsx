@@ -1,10 +1,18 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
   title: 'Academic & Course Management System | 6-Month Executive Console',
   description:
     'Complete 6-Month Academic & Course Management System synchronized with Excel 2021 & Firebase Cloud Firestore (6 Main Courses, 3 Batch Tracks, 5 Classrooms, TOC & Conflict Engine).'
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 5,
+  viewportFit: 'cover',
+  themeColor: '#1B365D'
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

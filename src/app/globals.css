@@ -6,11 +6,28 @@
   --navy-dark: #0F2342;
 }
 
+html,
 body {
   background: #F1F5F9;
   color: #0F172A;
   font-family: "Plus Jakarta Sans", "Noto Sans Bengali", "Nirmala UI", system-ui, -apple-system, sans-serif;
   font-variant-numeric: tabular-nums;
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Safe area bottom padding for mobile floating bottom bar */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* Clean thin horizontal pill scrollbar */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Crisp custom scrollbars */

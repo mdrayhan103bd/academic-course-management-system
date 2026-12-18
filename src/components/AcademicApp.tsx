@@ -5,7 +5,7 @@ import {
   LayoutDashboard, Calendar, CalendarDays, ClipboardCheck, Layers,
   Users, BookOpen, BookMarked, Building2, AlertTriangle, HelpCircle,
   Download, Printer, RotateCcw, CheckCircle2, Search, ShieldAlert,
-  Cloud, LogIn, LogOut, Lock, FileSpreadsheet, Upload, Sliders, Menu, X, Edit3
+  Cloud, LogIn, LogOut, Lock, FileSpreadsheet, Upload, Sliders, Menu, X, Edit3, ChevronDown
 } from 'lucide-react';
 import {
   createUserWithEmailAndPassword,
@@ -86,6 +86,7 @@ export default function AcademicApp({
   const [db, setDb] = useState<AcademicDB>(initialDb);
   const [tab, setTab] = useState<TabKey>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [noticeExpanded, setNoticeExpanded] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [editingSession, setEditingSession] = useState<ClassSession | null>(null);
   const [weeklyViewMode, setWeeklyViewMode] = useState<'grid' | 'list' | 'pattern'>('grid');
@@ -948,29 +949,83 @@ export default function AcademicApp({
 
   const activeTabLabel = navItems.find(n => n.key === tab)?.label || 'Executive Dashboard';
 
+  const quickMobileTabs: { key: TabKey; shortLabel: string; icon: React.ReactNode }[] = [
+    { key: 'dashboard', shortLabel: 'Home', icon: <LayoutDashboard className="w-4 h-4" /> },
+    { key: 'daily', shortLabel: 'Daily', icon: <Calendar className="w-4 h-4" /> },
+    { key: 'weekly', shortLabel: 'Weekly', icon: <CalendarDays className="w-4 h-4" /> },
+    { key: 'sessions', shortLabel: 'Classes', icon: <ClipboardCheck className="w-4 h-4" /> },
+    { key: 'content', shortLabel: 'Content', icon: <BookMarked className="w-4 h-4" /> }
+  ];
+
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-[#F4F6F9]">
-      {/* Mobile Top Header */}
-      <div className="lg:hidden bg-[#1B365D] text-white px-4 py-3 flex items-center justify-between no-print">
-        <div>
-          <div className="text-[10px] uppercase tracking-wider text-sky-200 font-semibold">Academic System v2.1</div>
-          <div className="font-bold text-sm truncate">৬ মাসের কোর্স রুটিন ও ম্যানেজমেন্ট</div>
+      {/* Mobile Sticky Top Header */}
+      <div className="lg:hidden sticky top-0 z-40 bg-[#1B365D] text-white px-3.5 py-2.5 flex items-center justify-between gap-2 shadow-md no-print">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <span className="text-[10px] uppercase tracking-wider text-sky-200 font-semibold">Academic v2.1</span>
+            <span
+              className={`px-1.5 py-0.2 rounded text-[9px] font-bold ${
+                cloudStatus === 'synced'
+                  ? 'bg-emerald-500/25 text-emerald-200'
+                  : cloudStatus === 'error'
+                  ? 'bg-amber-500/30 text-amber-100'
+                  : 'bg-sky-500/25 text-sky-100'
+              }`}
+            >
+              {cloudStatus === 'synced' ? 'LIVE' : cloudStatus === 'error' ? 'LOCAL' : 'INIT'}
+            </span>
+          </div>
+          <div className="font-bold text-sm truncate">{activeTabLabel}</div>
         </div>
-        <button
-          onClick={() => setMobileMenuOpen(v => !v)}
-          className="p-2 rounded-lg bg-white/10 hover:bg-white/20"
-          aria-label="Toggle Navigation"
-        >
-          {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            onClick={() => window.print()}
+            className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white"
+            aria-label="Print Current View"
+            title="Print"
+          >
+            <Printer className="w-4 h-4" />
+          </button>
+          <button
+            onClick={() => setMobileMenuOpen(v => !v)}
+            className="p-2 rounded-lg bg-white/15 hover:bg-white/25 text-white flex items-center gap-1 text-xs font-semibold"
+            aria-label="Toggle Navigation"
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            <span className="hidden min-[400px]:inline">Menu</span>
+          </button>
+        </div>
       </div>
 
-      {/* Sidebar */}
-      <aside className={`${mobileMenuOpen ? 'flex' : 'hidden'} lg:flex w-full lg:w-64 bg-[#1B365D] text-white shrink-0 flex-col no-print`}>
-        <div className="hidden lg:block p-4 border-b border-white/15">
-          <div className="text-xs uppercase tracking-wider text-sky-200 font-semibold">Academic System v2.1</div>
-          <h1 className="text-base font-bold mt-1 leading-snug">৬ মাসের কোর্স রুটিন ও একাডেমিক ম্যানেজমেন্ট</h1>
-          <div className="text-[11px] text-slate-300 mt-1">{db.setup.startDate} – {db.setup.endDate} ({db.setup.totalCalendarDays} Days)</div>
+      {/* Mobile Slide-over Drawer Backdrop */}
+      {mobileMenuOpen && (
+        <div
+          onClick={() => setMobileMenuOpen(false)}
+          className="fixed inset-0 z-40 bg-slate-900/55 backdrop-blur-xs lg:hidden no-print"
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Responsive Sidebar (Slide-over Drawer on Mobile, Sticky Full-Height Dock on Desktop) */}
+      <aside
+        className={`${
+          mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        } fixed inset-y-0 left-0 z-50 w-[290px] max-w-[85vw] lg:sticky lg:top-0 lg:h-screen lg:w-64 xl:w-68 bg-[#1B365D] text-white shrink-0 flex flex-col shadow-2xl lg:shadow-none transition-transform duration-200 ease-out no-print`}
+      >
+        <div className="p-4 border-b border-white/15 flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-xs uppercase tracking-wider text-sky-200 font-semibold">Academic System v2.1</div>
+            <h1 className="text-sm lg:text-base font-bold mt-1 leading-snug">৬ মাসের কোর্স রুটিন ও একাডেমিক ম্যানেজমেন্ট</h1>
+            <div className="text-[11px] text-slate-300 mt-1">{db.setup.startDate} – {db.setup.endDate} ({db.setup.totalCalendarDays} Days)</div>
+          </div>
+          <button
+            onClick={() => setMobileMenuOpen(false)}
+            className="lg:hidden p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white shrink-0"
+            aria-label="Close Navigation Drawer"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
         <nav className="p-2 flex-1 space-y-3 overflow-y-auto">
           {['Core Views', 'Operations', 'Curriculum', 'Audit & Guide'].map(group => (
@@ -985,7 +1040,7 @@ export default function AcademicApp({
                       setTab(item.key);
                       setMobileMenuOpen(false);
                     }}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition ${
+                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 lg:py-2 rounded-lg text-sm font-medium transition ${
                       tab === item.key ? 'bg-white text-[#1B365D] shadow-sm' : 'text-slate-200 hover:bg-white/10'
                     }`}
                   >
@@ -999,7 +1054,7 @@ export default function AcademicApp({
             </div>
           ))}
         </nav>
-        <div className="p-3 border-t border-white/15 space-y-2.5 text-xs">
+        <div className="p-3 border-t border-white/15 space-y-2.5 text-xs overflow-y-auto max-h-[42vh] lg:max-h-none">
           {/* Firebase Cloud Sync & Admin Auth */}
           <div className="rounded-lg bg-white/10 p-2.5 space-y-2">
             <div className="flex items-center justify-between gap-1">
@@ -1029,7 +1084,7 @@ export default function AcademicApp({
                 </div>
                 <button
                   onClick={handleSignOut}
-                  className="w-full flex items-center justify-center gap-1 bg-white/15 hover:bg-white/25 py-1 rounded text-[11px] font-semibold"
+                  className="w-full flex items-center justify-center gap-1 bg-white/15 hover:bg-white/25 py-1.5 rounded text-[11px] font-semibold"
                 >
                   <LogOut className="w-3 h-3" /> Sign Out
                 </button>
@@ -1058,25 +1113,25 @@ export default function AcademicApp({
                       value={emailInput}
                       onChange={e => setEmailInput(e.target.value)}
                       placeholder="Admin email"
-                      className="w-full px-2 py-1 rounded text-slate-900 bg-white text-[11px]"
+                      className="w-full px-2 py-1.5 rounded text-slate-900 bg-white text-xs"
                     />
                     <input
                       type="password"
                       value={passwordInput}
                       onChange={e => setPasswordInput(e.target.value)}
                       placeholder="Password"
-                      className="w-full px-2 py-1 rounded text-slate-900 bg-white text-[11px]"
+                      className="w-full px-2 py-1.5 rounded text-slate-900 bg-white text-xs"
                     />
                     <div className="flex gap-1">
                       <button
                         onClick={() => handleEmailAuth('signin')}
-                        className="flex-1 bg-sky-500 hover:bg-sky-600 text-white py-1 rounded text-[11px] font-semibold"
+                        className="flex-1 bg-sky-500 hover:bg-sky-600 text-white py-1.5 rounded text-[11px] font-semibold"
                       >
                         Sign In
                       </button>
                       <button
                         onClick={() => handleEmailAuth('signup')}
-                        className="flex-1 bg-white/20 hover:bg-white/30 text-white py-1 rounded text-[11px] font-semibold"
+                        className="flex-1 bg-white/20 hover:bg-white/30 text-white py-1.5 rounded text-[11px] font-semibold"
                       >
                         Register
                       </button>
@@ -1087,45 +1142,47 @@ export default function AcademicApp({
             )}
           </div>
 
-          <button
-            onClick={() => exportToJSON('academic_db_export.json', db)}
-            className="w-full flex items-center justify-center gap-1.5 bg-white/10 hover:bg-white/20 py-1.5 rounded text-white font-medium"
-          >
-            <Download className="w-3.5 h-3.5" /> Export Full JSON
-          </button>
-          <button
-            onClick={() => {
-              localStorage.removeItem('ams_db_override_v2');
-              onReset();
-            }}
-            className="w-full flex items-center justify-center gap-1.5 bg-rose-500/20 hover:bg-rose-500/30 py-1.5 rounded text-rose-100 font-medium"
-          >
-            <RotateCcw className="w-3.5 h-3.5" /> Reset to Synced Excel DB
-          </button>
+          <div className="grid grid-cols-2 lg:grid-cols-1 gap-2">
+            <button
+              onClick={() => exportToJSON('academic_db_export.json', db)}
+              className="w-full flex items-center justify-center gap-1.5 bg-white/10 hover:bg-white/20 py-1.5 px-2 rounded text-white font-medium text-[11px]"
+            >
+              <Download className="w-3.5 h-3.5 shrink-0" /> <span className="truncate">Export JSON</span>
+            </button>
+            <button
+              onClick={() => {
+                localStorage.removeItem('ams_db_override_v2');
+                onReset();
+              }}
+              className="w-full flex items-center justify-center gap-1.5 bg-rose-500/20 hover:bg-rose-500/30 py-1.5 px-2 rounded text-rose-100 font-medium text-[11px]"
+            >
+              <RotateCcw className="w-3.5 h-3.5 shrink-0" /> <span className="truncate">Reset Synced DB</span>
+            </button>
+          </div>
         </div>
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
-        {/* Sticky Top Command & Excel Sync Bar */}
-        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-4 lg:px-6 py-3 flex flex-wrap items-center justify-between gap-3 no-print">
-          <div>
+      <main className="flex-1 flex flex-col min-w-0">
+        {/* Sticky Desktop/Tablet Command & Excel Sync Bar */}
+        <header className="lg:sticky lg:top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-3 sm:px-4 lg:px-6 py-2.5 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 no-print">
+          <div className="hidden sm:block min-w-0">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">6-Month Academic Management Console</div>
-            <h2 className="text-base sm:text-lg font-bold text-[#1B365D]">{activeTabLabel}</h2>
+            <h2 className="text-base lg:text-lg font-bold text-[#1B365D] truncate">{activeTabLabel}</h2>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 text-xs w-full sm:w-auto">
             <button
               onClick={() => setImportModalOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#1B365D]/30 bg-sky-50 hover:bg-sky-100 text-[#1B365D] font-semibold transition"
+              className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg border border-[#1B365D]/30 bg-sky-50 hover:bg-sky-100 text-[#1B365D] font-semibold transition"
             >
-              <Upload className="w-3.5 h-3.5" /> Import Excel (.xlsx)
+              <Upload className="w-3.5 h-3.5 shrink-0" /> <span>Import <span className="hidden sm:inline">Excel</span> (.xlsx)</span>
             </button>
             <button
               disabled={exportingExcel}
               onClick={handleFullExcelExport}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold shadow-xs transition"
+              className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold shadow-xs transition"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5" /> {exportingExcel ? 'Exporting...' : 'Export Excel (.xlsx)'}
+              <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" /> <span>{exportingExcel ? 'Exporting...' : 'Export (.xlsx)'}</span>
             </button>
             <button
               onClick={() => window.print()}
@@ -1136,13 +1193,14 @@ export default function AcademicApp({
           </div>
         </header>
 
-        <div className="p-4 lg:p-6 space-y-4">
+        <div className="p-3 sm:p-4 lg:p-6 pb-24 lg:pb-8 space-y-4 max-w-[1680px] mx-auto w-full">
           {toastMsg && (
-            <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2.5 flex items-center justify-between gap-2 text-xs text-emerald-900 font-semibold shadow-xs no-print">
-              <span className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" /> {toastMsg}
+            <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs text-emerald-900 font-semibold shadow-xs no-print">
+              <span className="flex items-center gap-2 min-w-0">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span className="truncate sm:whitespace-normal">{toastMsg}</span>
               </span>
-              <button onClick={() => setToastMsg('')} className="underline text-emerald-700">Close</button>
+              <button onClick={() => setToastMsg('')} className="underline text-emerald-700 shrink-0">Close</button>
             </div>
           )}
           {authError && (
@@ -1151,25 +1209,35 @@ export default function AcademicApp({
               <button onClick={() => setAuthError('')} className="font-bold underline shrink-0">Dismiss</button>
             </div>
           )}
-          {/* Top Missing/Unverified Data Alert */}
-          <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-900 no-print">
-            <div className="flex items-start gap-2">
+          {/* Top Missing/Unverified Data Alert (Compact & Expandable on Mobile) */}
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 sm:p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2 text-xs text-amber-900 no-print">
+            <div className="flex items-start gap-2 min-w-0">
               <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              <div>
-                <span className="font-bold">Source Verification Notice:</span> <b>6 Main Courses</b> ({db.courses.filter(c => c.courseType === 'Main').map(c => c.courseName).join(', ')}) configured with <b>3 Batch Tracks</b> (<code>Sat-Mon-Wed</code>, <code>Sun-Tue-Thu</code>, auto-filled <code>Fri-Sat</code>) &amp; <b>{db.teachers.length} Verified Teachers</b> (Strict OK Only).
-                <span className="font-semibold"> Bank Job Word TOC</span> &amp; Fujail Sir&apos;s blank Thursday remain <Badge text="Unverified" />.
-                {db.unscheduledClasses.length > 0 && (
-                  <span className="ml-1 font-semibold text-amber-800">
-                    • {db.unscheduledClasses.length} queued slots (5-classroom R101–R105 capacity across 6 concurrent courses).
-                  </span>
-                )}
+              <div className="min-w-0 flex-1">
+                <div className={`${noticeExpanded ? '' : 'line-clamp-2 sm:line-clamp-none'}`}>
+                  <span className="font-bold">Source Notice:</span> <b>6 Main Courses</b> ({db.courses.filter(c => c.courseType === 'Main').map(c => c.courseName).join(', ')}) configured with <b>3 Batch Tracks</b> (<code>Sat-Mon-Wed</code>, <code>Sun-Tue-Thu</code>, <code>Fri-Sat</code>) &amp; <b>{db.teachers.length} Verified Teachers</b>.
+                  <span className="font-semibold"> Bank Job Word TOC</span> &amp; Fujail Sir&apos;s blank Thursday remain <Badge text="Unverified" />.
+                  {db.unscheduledClasses.length > 0 && (
+                    <span className="ml-1 font-semibold text-amber-800">
+                      • {db.unscheduledClasses.length} queued slots (5-room R101–R105 capacity).
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setNoticeExpanded(v => !v)}
+                  className="sm:hidden inline-flex items-center gap-0.5 text-[11px] font-bold text-amber-800 underline mt-1"
+                >
+                  {noticeExpanded ? 'Show less' : 'Read full notice'}
+                  <ChevronDown className={`w-3 h-3 transition-transform ${noticeExpanded ? 'rotate-180' : ''}`} />
+                </button>
               </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0 pt-1 lg:pt-0 border-t lg:border-t-0 border-amber-200/70">
               <Badge text={user ? 'Active' : 'Pending'} />
-              <span className="font-semibold">{user ? 'Admin Edit Mode' : 'Public Read-Only'}</span>
+              <span className="font-semibold text-[11px] sm:text-xs">{user ? 'Admin Mode' : 'Read-Only'}</span>
               <Badge text={validation.criticalCount === 0 ? 'OK' : 'Critical'} />
-              <span className="font-semibold">{validation.criticalCount} Critical / {validation.warningCount} Warn</span>
+              <span className="font-semibold text-[11px] sm:text-xs">{validation.criticalCount} Crit / {validation.warningCount} Warn</span>
             </div>
           </div>
 
@@ -1210,66 +1278,68 @@ export default function AcademicApp({
 
         {/* WEEKLY ROUTINE TAB (7x4 Grid + List View + 6-Month Course Pattern Plans) */}
         {tab === 'weekly' && (
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="font-bold text-[#1B365D] text-base">
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-4 shadow-xs space-y-4">
+            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="font-bold text-[#1B365D] text-sm sm:text-base">
                   Weekly Routine &amp; 3-Track Course Pattern (শনিবার – শুক্রবার | {db.weeklyRoutine.length} স্লট)
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-[11px] sm:text-xs text-slate-500">
                   5 Classrooms • Sat-Mon-Wed / Sun-Tue-Thu / Fri-Sat 3-Track Rotation across all 6 Main Courses
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-xs no-print">
-                <div className="flex bg-slate-100 p-1 rounded-lg border border-slate-200">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 text-xs no-print">
+                <div className="grid grid-cols-3 sm:flex bg-slate-100 p-1 rounded-lg border border-slate-200 w-full sm:w-auto">
                   <button
                     onClick={() => setWeeklyViewMode('grid')}
-                    className={`px-2.5 py-1 rounded font-semibold ${weeklyViewMode === 'grid' ? 'bg-white text-[#1B365D] shadow-xs' : 'text-slate-600'}`}
+                    className={`px-2 sm:px-2.5 py-1.5 sm:py-1 rounded font-semibold truncate ${weeklyViewMode === 'grid' ? 'bg-white text-[#1B365D] shadow-xs' : 'text-slate-600'}`}
                   >
                     7×4 Matrix
                   </button>
                   <button
                     onClick={() => setWeeklyViewMode('list')}
-                    className={`px-2.5 py-1 rounded font-semibold ${weeklyViewMode === 'list' ? 'bg-white text-[#1B365D] shadow-xs' : 'text-slate-600'}`}
+                    className={`px-2 sm:px-2.5 py-1.5 sm:py-1 rounded font-semibold truncate ${weeklyViewMode === 'list' ? 'bg-white text-[#1B365D] shadow-xs' : 'text-slate-600'}`}
                   >
                     {db.weeklyRoutine.length}-Slot List
                   </button>
                   <button
                     onClick={() => setWeeklyViewMode('pattern')}
-                    className={`px-2.5 py-1 rounded font-semibold ${weeklyViewMode === 'pattern' ? 'bg-[#1B365D] text-white shadow-xs' : 'text-slate-600'}`}
+                    className={`px-2 sm:px-2.5 py-1.5 sm:py-1 rounded font-semibold truncate ${weeklyViewMode === 'pattern' ? 'bg-[#1B365D] text-white shadow-xs' : 'text-slate-600'}`}
                   >
-                    6M Course Pattern (3 Tracks)
+                    6M Pattern
                   </button>
                 </div>
-                {weeklyViewMode === 'list' && (
-                  <select value={weeklyDay} onChange={e => setWeeklyDay(e.target.value)} className="border rounded-lg px-2.5 py-1.5 bg-amber-50 font-semibold">
-                    <option value="All">All 7 Days</option>
-                    {WEEKDAYS.map(d => <option key={d} value={d}>{d}</option>)}
+                <div className="flex flex-wrap items-center gap-2">
+                  {weeklyViewMode === 'list' && (
+                    <select value={weeklyDay} onChange={e => setWeeklyDay(e.target.value)} className="flex-1 sm:flex-initial border rounded-lg px-2.5 py-1.5 bg-amber-50 font-semibold min-w-0">
+                      <option value="All">All 7 Days</option>
+                      {WEEKDAYS.map(d => <option key={d} value={d}>{d}</option>)}
+                    </select>
+                  )}
+                  {weeklyViewMode === 'pattern' && (
+                    <select value={weeklyTrackFilter} onChange={e => setWeeklyTrackFilter(e.target.value as 'All' | 'Sat-Mon-Wed' | 'Sun-Tue-Thu' | 'Fri-Sat')} className="flex-1 sm:flex-initial border rounded-lg px-2.5 py-1.5 bg-sky-50 font-semibold text-[#1B365D] min-w-0">
+                      <option value="All">All 3 Tracks</option>
+                      <option value="Sat-Mon-Wed">Track A (Sat, Mon, Wed)</option>
+                      <option value="Sun-Tue-Thu">Track B (Sun, Tue, Thu)</option>
+                      <option value="Fri-Sat">Track C (Fri, Sat)</option>
+                    </select>
+                  )}
+                  <select value={weeklyCourse} onChange={e => setWeeklyCourse(e.target.value)} className="flex-1 sm:flex-initial border rounded-lg px-2.5 py-1.5 bg-amber-50 font-semibold min-w-0">
+                    <option value="All">All 6 Courses</option>
+                    {db.courses.filter(c => c.courseType === 'Main').map(c => <option key={c.courseId} value={c.courseId}>{c.courseName}</option>)}
                   </select>
-                )}
-                {weeklyViewMode === 'pattern' && (
-                  <select value={weeklyTrackFilter} onChange={e => setWeeklyTrackFilter(e.target.value as 'All' | 'Sat-Mon-Wed' | 'Sun-Tue-Thu' | 'Fri-Sat')} className="border rounded-lg px-2.5 py-1.5 bg-sky-50 font-semibold text-[#1B365D]">
-                    <option value="All">All 3 Batch Tracks</option>
-                    <option value="Sat-Mon-Wed">Track A (Sat, Mon, Wed)</option>
-                    <option value="Sun-Tue-Thu">Track B (Sun, Tue, Thu)</option>
-                    <option value="Fri-Sat">Track C (Fri, Sat)</option>
-                  </select>
-                )}
-                <select value={weeklyCourse} onChange={e => setWeeklyCourse(e.target.value)} className="border rounded-lg px-2.5 py-1.5 bg-amber-50 font-semibold">
-                  <option value="All">All 6 Courses</option>
-                  {db.courses.filter(c => c.courseType === 'Main').map(c => <option key={c.courseId} value={c.courseId}>{c.courseName}</option>)}
-                </select>
-                <button
-                  onClick={() => window.print()}
-                  className="flex items-center gap-1 bg-[#1B365D] text-white px-3 py-1.5 rounded-lg font-semibold"
-                >
-                  <Printer className="w-3.5 h-3.5" /> Print Weekly
-                </button>
+                  <button
+                    onClick={() => window.print()}
+                    className="flex items-center justify-center gap-1 bg-[#1B365D] text-white px-3 py-1.5 rounded-lg font-semibold shrink-0"
+                  >
+                    <Printer className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Print Weekly</span><span className="sm:hidden">Print</span>
+                  </button>
+                </div>
               </div>
             </div>
 
             {weeklyViewMode === 'pattern' ? (
-              <div className="space-y-5">
+              <div className="space-y-4 sm:space-y-5">
                 {db.courses
                   .filter(c => c.courseType === 'Main' && (weeklyCourse === 'All' || c.courseId === weeklyCourse))
                   .map(mc => {
@@ -1277,8 +1347,8 @@ export default function AcademicApp({
                       weeklyTrackFilter === 'All' ? ['Sat-Mon-Wed', 'Sun-Tue-Thu', 'Fri-Sat'] : [weeklyTrackFilter];
                     return (
                       <div key={mc.courseId} className="border border-slate-200 rounded-xl overflow-hidden">
-                        <div className="bg-[#1B365D] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-bold text-sm">{mc.courseName} — 6-Month Pattern Schedule</span>
+                        <div className="bg-[#1B365D] text-white px-3.5 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold text-xs sm:text-sm">{mc.courseName} — 6-Month Pattern Schedule</span>
                           <span className="text-[11px] text-sky-200">{mc.remarks}</span>
                         </div>
                         <div className="divide-y divide-slate-200">
@@ -1291,8 +1361,8 @@ export default function AcademicApp({
                                 ? '(Sunday, Tuesday, Thursday)'
                                 : '(Friday, Saturday)';
                             return (
-                              <div key={bt} className="p-3 bg-white">
-                                <div className="flex items-center justify-between mb-2">
+                              <div key={bt} className="p-2.5 sm:p-3 bg-white">
+                                <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
                                   <h3 className="font-bold text-xs text-[#1B365D]">
                                     {mc.courseName} {btTitle}
                                   </h3>
@@ -1300,8 +1370,40 @@ export default function AcademicApp({
                                     {rows.length} Class Days • {rows.reduce((acc, r) => acc + r.periods.size, 0)} Sessions
                                   </span>
                                 </div>
-                                <div className="overflow-x-auto max-h-72 overflow-y-auto border border-slate-200 rounded-lg">
-                                  <table className="w-full text-[11px]">
+                                {/* Mobile Pattern Cards */}
+                                <div className="sm:hidden space-y-2 max-h-80 overflow-y-auto pr-0.5">
+                                  {rows.map((r, i) => (
+                                    <div key={`${r.date}-${i}`} className="rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 text-xs space-y-1.5">
+                                      <div className="flex items-center justify-between gap-2">
+                                        <span className="font-bold text-[#1B365D] font-mono">{r.date} • {r.weekday.slice(0, 3)}</span>
+                                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white border border-slate-200">{r.roomName}</span>
+                                      </div>
+                                      <div className="font-semibold text-slate-800">{r.teacherName} • {r.subjectName}</div>
+                                      <div className="grid grid-cols-4 gap-1 text-[10px]">
+                                        {[
+                                          ['3 PM', 'P1'],
+                                          ['5 PM', 'P2'],
+                                          ['7 PM', 'P3'],
+                                          ['9 PM', 'P4']
+                                        ].map(([lbl, pid]) => (
+                                          <div
+                                            key={pid}
+                                            className={`text-center py-0.5 rounded border font-bold ${
+                                              r.periods.has(pid)
+                                                ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                                                : 'bg-slate-100 text-slate-400 border-slate-200'
+                                            }`}
+                                          >
+                                            {lbl}: {r.periods.has(pid) ? 'OK' : '-'}
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                                {/* Desktop/Tablet Pattern Table */}
+                                <div className="hidden sm:block overflow-x-auto max-h-72 overflow-y-auto border border-slate-200 rounded-lg">
+                                  <table className="w-full text-[11px] min-w-[640px]">
                                     <thead className="sticky top-0 bg-slate-700 text-white">
                                       <tr>
                                         <th className="p-1.5 text-center">Date</th>
@@ -1318,11 +1420,11 @@ export default function AcademicApp({
                                     <tbody>
                                       {rows.map((r, i) => (
                                         <tr key={`${r.date}-${i}`} className="border-b border-slate-100 hover:bg-slate-50">
-                                          <td className="p-1.5 text-center font-mono">{r.date}</td>
+                                          <td className="p-1.5 text-center font-mono whitespace-nowrap">{r.date}</td>
                                           <td className="p-1.5 text-center font-semibold">{r.weekday}</td>
                                           <td className="p-1.5 font-semibold text-[#1B365D]">{r.teacherName}</td>
                                           <td className="p-1.5">{r.subjectName}</td>
-                                          <td className="p-1.5 text-center">{r.roomName}</td>
+                                          <td className="p-1.5 text-center whitespace-nowrap">{r.roomName}</td>
                                           <td className="p-1.5 text-center"><Badge text={r.periods.has('P1') ? 'OK' : '-'} /></td>
                                           <td className="p-1.5 text-center"><Badge text={r.periods.has('P2') ? 'OK' : '-'} /></td>
                                           <td className="p-1.5 text-center"><Badge text={r.periods.has('P3') ? 'OK' : '-'} /></td>
@@ -1341,92 +1443,162 @@ export default function AcademicApp({
                   })}
               </div>
             ) : weeklyViewMode === 'grid' ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-[11px] border-collapse min-w-[900px]">
-                  <thead>
-                    <tr className="bg-[#1B365D] text-white">
-                      <th className="p-2 border border-slate-300 text-left w-28">Day</th>
-                      {db.setup.periods.map(p => (
-                        <th key={p.periodId} className="p-2 border border-slate-300 text-center">
-                          {p.periodId} ({p.startDisplay}–{p.endDisplay} {db.setup.timeMode})
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {WEEKDAYS.map(day => (
-                      <tr key={day} className="hover:bg-slate-50">
-                        <td className="p-2 border border-slate-200 font-bold text-[#1B365D] bg-slate-50">{day}</td>
+              <>
+                {/* Mobile 7-Day Vertical Cards */}
+                <div className="md:hidden space-y-3">
+                  {WEEKDAYS.map(day => (
+                    <div key={day} className="rounded-xl border border-slate-200 overflow-hidden">
+                      <div className="bg-[#1B365D] text-white px-3.5 py-2 font-bold text-xs flex items-center justify-between">
+                        <span>{day}</span>
+                        <span className="text-[11px] text-sky-200 font-normal">
+                          {db.weeklyRoutine.filter(w => w.weekday === day && (weeklyCourse === 'All' || w.courseId === weeklyCourse)).length} slots
+                        </span>
+                      </div>
+                      <div className="p-2.5 space-y-2 bg-white">
                         {db.setup.periods.map(p => {
                           const slots = db.weeklyRoutine.filter(
                             w => w.weekday === day && w.periodId === p.periodId && (weeklyCourse === 'All' || w.courseId === weeklyCourse)
                           );
                           return (
-                            <td key={p.periodId} className="p-1.5 border border-slate-200 align-top space-y-1">
+                            <div key={p.periodId} className="rounded-lg border border-slate-200 bg-slate-50/70 p-2 space-y-1.5 text-xs">
+                              <div className="font-bold text-[11px] text-[#1B365D]">
+                                {p.periodId} ({p.startDisplay}–{p.endDisplay} {db.setup.timeMode})
+                              </div>
                               {slots.length === 0 ? (
-                                <span className="text-slate-400 text-[10px]">—</span>
+                                <div className="text-[11px] text-slate-400">No slots for current filter</div>
                               ) : (
-                                slots.map(sl => (
-                                  <div key={sl.slotId} className="p-1.5 rounded bg-slate-50 border border-slate-200">
-                                    <div className="font-bold text-[#1B365D]">{courseMap.get(sl.courseId)?.courseName}</div>
-                                    <div className="text-slate-800">{subjectMap.get(sl.subjectId)?.subjectName}</div>
-                                    <div className="text-[10px] text-sky-900 font-medium">
-                                      {teacherMap.get(sl.teacherId)?.teacherName} • {roomMap.get(sl.roomId)?.roomName}
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                  {slots.map(sl => (
+                                    <div key={sl.slotId} className="p-2 rounded bg-white border border-slate-200">
+                                      <div className="font-bold text-[#1B365D]">{courseMap.get(sl.courseId)?.courseName}</div>
+                                      <div className="text-slate-800">{subjectMap.get(sl.subjectId)?.subjectName}</div>
+                                      <div className="text-[10px] text-sky-900 font-medium">
+                                        {teacherMap.get(sl.teacherId)?.teacherName} • {roomMap.get(sl.roomId)?.roomName}
+                                      </div>
                                     </div>
-                                  </div>
-                                ))
+                                  ))}
+                                </div>
                               )}
-                            </td>
+                            </div>
                           );
                         })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop/Tablet 7x4 Matrix Table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-[11px] border-collapse min-w-[840px] xl:min-w-0">
+                    <thead>
+                      <tr className="bg-[#1B365D] text-white">
+                        <th className="p-2 border border-slate-300 text-left w-28">Day</th>
+                        {db.setup.periods.map(p => (
+                          <th key={p.periodId} className="p-2 border border-slate-300 text-center">
+                            {p.periodId} ({p.startDisplay}–{p.endDisplay} {db.setup.timeMode})
+                          </th>
+                        ))}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="bg-[#1B365D] text-white">
-                      <th className="p-2 text-left">Slot</th>
-                      <th className="p-2 text-center">Day</th>
-                      <th className="p-2 text-center">Period</th>
-                      <th className="p-2 text-left">Course</th>
-                      <th className="p-2 text-left">Subject</th>
-                      <th className="p-2 text-left">Teacher</th>
-                      <th className="p-2 text-center">Room</th>
-                      <th className="p-2 text-left">Book Module</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {db.weeklyRoutine
-                      .filter(w => (weeklyDay === 'All' || w.weekday === weeklyDay) && (weeklyCourse === 'All' || w.courseId === weeklyCourse))
-                      .map(w => (
-                        <tr key={w.slotId} className="border-b border-slate-100 hover:bg-slate-50">
-                          <td className="p-2 font-mono text-[11px]">{w.slotId}</td>
-                          <td className="p-2 text-center font-semibold">{w.weekday}</td>
-                          <td className="p-2 text-center">{w.periodId}</td>
-                          <td className="p-2 font-semibold text-[#1B365D]">{courseMap.get(w.courseId)?.courseName}</td>
-                          <td className="p-2">{subjectMap.get(w.subjectId)?.subjectName}</td>
-                          <td className="p-2">{teacherMap.get(w.teacherId)?.teacherName}</td>
-                          <td className="p-2 text-center">{roomMap.get(w.roomId)?.roomName}</td>
-                          <td className="p-2 truncate max-w-xs">{bookMap.get(w.bookId)?.bookName}</td>
+                    </thead>
+                    <tbody>
+                      {WEEKDAYS.map(day => (
+                        <tr key={day} className="hover:bg-slate-50">
+                          <td className="p-2 border border-slate-200 font-bold text-[#1B365D] bg-slate-50">{day}</td>
+                          {db.setup.periods.map(p => {
+                            const slots = db.weeklyRoutine.filter(
+                              w => w.weekday === day && w.periodId === p.periodId && (weeklyCourse === 'All' || w.courseId === weeklyCourse)
+                            );
+                            return (
+                              <td key={p.periodId} className="p-1.5 border border-slate-200 align-top space-y-1">
+                                {slots.length === 0 ? (
+                                  <span className="text-slate-400 text-[10px]">—</span>
+                                ) : (
+                                  slots.map(sl => (
+                                    <div key={sl.slotId} className="p-1.5 rounded bg-slate-50 border border-slate-200">
+                                      <div className="font-bold text-[#1B365D]">{courseMap.get(sl.courseId)?.courseName}</div>
+                                      <div className="text-slate-800">{subjectMap.get(sl.subjectId)?.subjectName}</div>
+                                      <div className="text-[10px] text-sky-900 font-medium">
+                                        {teacherMap.get(sl.teacherId)?.teacherName} • {roomMap.get(sl.roomId)?.roomName}
+                                      </div>
+                                    </div>
+                                  ))
+                                )}
+                              </td>
+                            );
+                          })}
                         </tr>
                       ))}
-                  </tbody>
-                </table>
-              </div>
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            ) : (
+              <>
+                {/* Mobile Slot List Cards */}
+                <div className="md:hidden space-y-2">
+                  {db.weeklyRoutine
+                    .filter(w => (weeklyDay === 'All' || w.weekday === weeklyDay) && (weeklyCourse === 'All' || w.courseId === weeklyCourse))
+                    .map(w => (
+                      <div key={w.slotId} className="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-xs space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-[#1B365D]">
+                            {w.weekday} • {w.periodId} ({courseMap.get(w.courseId)?.courseName})
+                          </span>
+                          <span className="font-mono text-[10px] text-slate-500">{w.slotId}</span>
+                        </div>
+                        <div className="font-medium text-slate-800">{subjectMap.get(w.subjectId)?.subjectName}</div>
+                        <div className="text-[11px] text-sky-900">
+                          {teacherMap.get(w.teacherId)?.teacherName} • {roomMap.get(w.roomId)?.roomName}
+                        </div>
+                        <div className="text-[10px] text-slate-500 truncate">{bookMap.get(w.bookId)?.bookName}</div>
+                      </div>
+                    ))}
+                </div>
+
+                {/* Desktop Slot List Table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="bg-[#1B365D] text-white">
+                        <th className="p-2 text-left">Slot</th>
+                        <th className="p-2 text-center">Day</th>
+                        <th className="p-2 text-center">Period</th>
+                        <th className="p-2 text-left">Course</th>
+                        <th className="p-2 text-left">Subject</th>
+                        <th className="p-2 text-left">Teacher</th>
+                        <th className="p-2 text-center">Room</th>
+                        <th className="p-2 text-left">Book Module</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {db.weeklyRoutine
+                        .filter(w => (weeklyDay === 'All' || w.weekday === weeklyDay) && (weeklyCourse === 'All' || w.courseId === weeklyCourse))
+                        .map(w => (
+                          <tr key={w.slotId} className="border-b border-slate-100 hover:bg-slate-50">
+                            <td className="p-2 font-mono text-[11px]">{w.slotId}</td>
+                            <td className="p-2 text-center font-semibold">{w.weekday}</td>
+                            <td className="p-2 text-center">{w.periodId}</td>
+                            <td className="p-2 font-semibold text-[#1B365D]">{courseMap.get(w.courseId)?.courseName}</td>
+                            <td className="p-2">{subjectMap.get(w.subjectId)?.subjectName}</td>
+                            <td className="p-2">{teacherMap.get(w.teacherId)?.teacherName}</td>
+                            <td className="p-2 text-center">{roomMap.get(w.roomId)?.roomName}</td>
+                            <td className="p-2 truncate max-w-xs">{bookMap.get(w.bookId)?.bookName}</td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
         )}
 
         {/* CLASS SESSIONS & TRACKER TAB */}
         {tab === 'sessions' && (
-          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-bold text-[#1B365D] text-base">Central Class Sessions (কেন্দ্রীয় ক্লাস ডেটাবেজ — {searchedSessions.length} Rows)</h2>
-              <div className="flex flex-wrap items-center gap-2">
+          <div className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 shadow-sm space-y-3">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+              <h2 className="font-bold text-[#1B365D] text-sm sm:text-base">Central Class Sessions (কেন্দ্রীয় ক্লাস ডেটাবেজ — {searchedSessions.length} Rows)</h2>
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
                 <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-slate-100 px-2.5 py-1.5 rounded-lg cursor-pointer">
                   <input
                     type="checkbox"
@@ -1435,30 +1607,89 @@ export default function AcademicApp({
                   />
                   Only Flagged / Conflicts
                 </label>
-                <div className="relative">
+                <div className="relative flex-1 sm:flex-initial">
                   <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
                   <input
                     value={sessSearch}
                     onChange={e => { setSessSearch(e.target.value); setSessPage(0); }}
                     placeholder="Search ID, date, course, teacher..."
-                    className="pl-8 pr-3 py-1.5 border rounded-lg text-xs w-64"
+                    className="pl-8 pr-3 py-1.5 border rounded-lg text-xs w-full sm:w-64"
                   />
                 </div>
-                <button
-                  onClick={() => exportToCSV('class_sessions.csv', searchedSessions)}
-                  className="flex items-center gap-1 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg text-xs font-semibold"
-                >
-                  <Download className="w-3.5 h-3.5" /> CSV
-                </button>
-                <button
-                  onClick={() => exportSingleSheetXlsx('class_sessions.xlsx', 'Class Sessions', searchedSessions)}
-                  className="flex items-center gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-3 py-1.5 rounded-lg text-xs font-semibold"
-                >
-                  <FileSpreadsheet className="w-3.5 h-3.5" /> .xlsx
-                </button>
+                <div className="grid grid-cols-2 sm:flex items-center gap-2">
+                  <button
+                    onClick={() => exportToCSV('class_sessions.csv', searchedSessions)}
+                    className="flex items-center justify-center gap-1 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg text-xs font-semibold"
+                  >
+                    <Download className="w-3.5 h-3.5" /> CSV
+                  </button>
+                  <button
+                    onClick={() => exportSingleSheetXlsx('class_sessions.xlsx', 'Class Sessions', searchedSessions)}
+                    className="flex items-center justify-center gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-3 py-1.5 rounded-lg text-xs font-semibold"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" /> .xlsx
+                  </button>
+                </div>
               </div>
             </div>
-            <div className="overflow-x-auto">
+
+            {/* Mobile/Tablet Session Editor Cards */}
+            <div className="lg:hidden space-y-2.5">
+              {searchedSessions.slice(sessPage * 50, sessPage * 50 + 50).map(s => {
+                const sev = validation.sessionSeverity[s.classId] || { severity: 'OK', reason: 'OK' };
+                return (
+                  <div key={s.classId} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="font-mono font-bold text-[#1B365D]">{s.classId}</span>
+                        {s.batchTrack && (
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-sky-100 text-sky-900 truncate">
+                            {s.batchTrack}
+                          </span>
+                        )}
+                      </div>
+                      <Badge text={sev.severity} />
+                    </div>
+                    <div>
+                      <div className="font-bold text-slate-900">
+                        {courseMap.get(s.courseId)?.courseName} — {subjectMap.get(s.subjectId)?.subjectName}
+                      </div>
+                      <div className="text-[11px] text-slate-600 mt-0.5">
+                        {s.scheduledDate} • {s.periodId} ({roomMap.get(s.roomId)?.roomName})
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <select
+                        value={s.teacherId}
+                        onChange={e => handleSessionFieldEdit(s.classId, 'teacherId', e.target.value)}
+                        className="border rounded-lg px-2 py-1.5 bg-amber-50/70 text-[11px] min-w-0 truncate"
+                      >
+                        {db.teachers.map(t => <option key={t.teacherId} value={t.teacherId}>{t.teacherName}</option>)}
+                      </select>
+                      <select
+                        value={s.classStatus}
+                        onChange={e => handleStatusChange(s.classId, e.target.value as ClassSession['classStatus'])}
+                        className="border rounded-lg px-2 py-1.5 bg-amber-50/70 font-semibold text-[11px]"
+                      >
+                        {['Planned', 'Completed', 'Cancelled', 'Rescheduled', 'Pending'].map(st => <option key={st} value={st}>{st}</option>)}
+                      </select>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70">
+                      <span className="text-[11px] text-slate-500 truncate">{s.remarks || 'No remarks'}</span>
+                      <button
+                        onClick={() => setEditingSession(s)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#1B365D] text-white font-semibold text-[11px] shrink-0"
+                      >
+                        <Edit3 className="w-3 h-3" /> Full Edit
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop 11-Column Inline Spreadsheet */}
+            <div className="hidden lg:block overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
                   <tr className="bg-[#1B365D] text-white">
@@ -1564,16 +1795,16 @@ export default function AcademicApp({
         {/* CLASS DISTRIBUTION PROPOSAL TAB */}
         {tab === 'distribution' && (
           <div className="space-y-4">
-            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-              <h2 className="font-bold text-[#1B365D] text-base mb-3">Course Quota Validation (SUM(Approved) = Course Total)</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
+            <div className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 shadow-sm">
+              <h2 className="font-bold text-[#1B365D] text-sm sm:text-base mb-3">Course Quota Validation (SUM(Approved) = Course Total)</h2>
+              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3">
                 {db.courses.filter(c => c.courseType === 'Main').map(c => {
                   const sumApp = db.classDistribution.filter(d => d.courseId === c.courseId).reduce((acc, d) => acc + d.approvedClasses, 0);
                   const diff = sumApp - c.sixMonthTarget;
                   return (
-                    <div key={c.courseId} className={`p-3 rounded-lg border ${diff === 0 ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-300'}`}>
-                      <div className="font-bold text-sm text-[#1B365D]">{c.courseName}</div>
-                      <div className="text-xs mt-1">Target: <b>{c.sixMonthTarget}</b> | Approved: <b>{sumApp}</b></div>
+                    <div key={c.courseId} className={`p-3 rounded-lg border min-w-0 ${diff === 0 ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-300'}`}>
+                      <div className="font-bold text-xs sm:text-sm text-[#1B365D] truncate">{c.courseName}</div>
+                      <div className="text-[11px] sm:text-xs mt-1">Target: <b>{c.sixMonthTarget}</b> | Approved: <b>{sumApp}</b></div>
                       <div className="mt-1"><Badge text={diff === 0 ? 'OK' : 'MISMATCH'} /> {diff !== 0 && <span className="text-xs font-bold text-rose-700">({diff > 0 ? `+${diff}` : diff})</span>}</div>
                     </div>
                   );
@@ -1581,9 +1812,39 @@ export default function AcademicApp({
               </div>
             </div>
 
-            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
+            <div className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 shadow-sm">
               <h3 className="font-bold text-[#1B365D] text-sm mb-3">Subject-wise Distribution Proposal (Edit Approved Classes)</h3>
-              <table className="w-full text-xs">
+              {/* Mobile Distribution Cards */}
+              <div className="md:hidden space-y-2.5">
+                {db.classDistribution.map(d => (
+                  <div key={d.distId} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-[#1B365D]">{d.courseName} — {d.subjectName}</span>
+                      <Badge text={d.verificationStatus} />
+                    </div>
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-600">
+                      <span>Books: <b>{d.totalBooks}</b></span>
+                      <span>Ch: <b>{d.chaptersCount}</b></span>
+                      <span>Topics: <b>{d.topicsCount}</b></span>
+                      <span>Proposed: <b>{d.proposedClasses}</b></span>
+                      <span>Adj: <b>{d.adjustment}</b></span>
+                    </div>
+                    <div className="flex items-center justify-between pt-1.5 border-t border-slate-200/70">
+                      <span className="font-semibold text-slate-700">Approved Classes:</span>
+                      <input
+                        type="number"
+                        min={0}
+                        value={d.approvedClasses}
+                        onChange={e => handleDistributionChange(d.distId, Number(e.target.value || 0))}
+                        className="w-24 text-center border rounded-lg py-1 bg-amber-50 font-bold"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {/* Desktop Distribution Table */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-xs">
                 <thead>
                   <tr className="bg-[#1B365D] text-white">
                     <th className="p-2 text-left">Course</th>
@@ -1621,6 +1882,7 @@ export default function AcademicApp({
                   ))}
                 </tbody>
               </table>
+              </div>
             </div>
           </div>
         )}
@@ -1628,42 +1890,109 @@ export default function AcademicApp({
         {/* TEACHERS & AVAILABILITY TAB */}
         {tab === 'teachers' && (
           <div className="space-y-4">
-            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
-              <h2 className="font-bold text-[#1B365D] text-base mb-1">Teacher Availability Matrix (Click cell to toggle OK / - / Unverified)</h2>
-              <p className="text-xs text-slate-500 mb-3">
+            <div className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 shadow-sm">
+              <h2 className="font-bold text-[#1B365D] text-sm sm:text-base mb-1">Teacher Availability Matrix (Tap/click cell to toggle OK / - / Unverified)</h2>
+              <p className="text-[11px] sm:text-xs text-slate-500 mb-3">
                 Updated from uploaded {db.teachers.length}-teacher availability image (Fujail Sir Thursday cell blank = Unverified). Setting any day to &quot;-&quot; immediately triggers live conflict checks.
               </p>
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="bg-[#1B365D] text-white">
-                    <th className="p-2 text-center">ID</th>
-                    <th className="p-2 text-left">Teacher Name</th>
-                    {WEEKDAYS.map(d => <th key={d} className="p-2 text-center">{d.slice(0, 3)}</th>)}
-                    <th className="p-2 text-center">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {db.availability.map(av => (
-                    <tr key={av.availId} className="border-b border-slate-100">
-                      <td className="p-2 text-center font-mono">{av.teacherId}</td>
-                      <td className="p-2 font-semibold">{av.teacherName}</td>
+
+              {/* Mobile 7-Day Availability Tap Cards */}
+              <div className="md:hidden space-y-2.5">
+                {db.availability.map(av => (
+                  <div key={av.availId} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <span className="font-mono text-[11px] text-slate-500 mr-1.5">{av.teacherId}</span>
+                        <span className="font-bold text-[#1B365D]">{av.teacherName}</span>
+                      </div>
+                      <Badge text={av.verificationStatus} />
+                    </div>
+                    <div className="grid grid-cols-7 gap-1">
                       {WEEKDAYS.map(d => (
-                        <td key={d} className="p-1.5 text-center">
-                          <button onClick={() => handleToggleAvail(av.teacherId, d)} className="hover:opacity-80">
-                            <Badge text={av[d]} />
-                          </button>
-                        </td>
+                        <button
+                          key={d}
+                          onClick={() => handleToggleAvail(av.teacherId, d)}
+                          className="flex flex-col items-center gap-0.5 p-1 rounded-lg bg-white border border-slate-200 hover:border-[#1B365D]"
+                        >
+                          <span className="text-[10px] font-bold text-slate-600">{d.slice(0, 3)}</span>
+                          <span
+                            className={`text-[10px] font-extrabold px-1 rounded ${
+                              av[d] === 'OK'
+                                ? 'text-emerald-700 bg-emerald-100'
+                                : av[d] === '-'
+                                ? 'text-rose-700 bg-rose-100'
+                                : 'text-amber-700 bg-amber-100'
+                            }`}
+                          >
+                            {av[d] === 'Unverified' ? '?' : av[d]}
+                          </span>
+                        </button>
                       ))}
-                      <td className="p-2 text-center"><Badge text={av.verificationStatus} /></td>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Matrix Table */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="bg-[#1B365D] text-white">
+                      <th className="p-2 text-center">ID</th>
+                      <th className="p-2 text-left">Teacher Name</th>
+                      {WEEKDAYS.map(d => <th key={d} className="p-2 text-center">{d.slice(0, 3)}</th>)}
+                      <th className="p-2 text-center">Status</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {db.availability.map(av => (
+                      <tr key={av.availId} className="border-b border-slate-100">
+                        <td className="p-2 text-center font-mono">{av.teacherId}</td>
+                        <td className="p-2 font-semibold">{av.teacherName}</td>
+                        {WEEKDAYS.map(d => (
+                          <td key={d} className="p-1.5 text-center">
+                            <button onClick={() => handleToggleAvail(av.teacherId, d)} className="hover:opacity-80">
+                              <Badge text={av[d]} />
+                            </button>
+                          </td>
+                        ))}
+                        <td className="p-2 text-center"><Badge text={av.verificationStatus} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
 
-            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
-              <h3 className="font-bold text-[#1B365D] text-sm mb-3">{db.teachers.length} Unique Teachers & Live Workload (No Duplicates for Multi-Subject Faculty)</h3>
-              <table className="w-full text-xs">
+            <div className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 shadow-sm">
+              <h3 className="font-bold text-[#1B365D] text-sm mb-3">{db.teachers.length} Unique Teachers &amp; Live Workload (No Duplicates for Multi-Subject Faculty)</h3>
+              {/* Mobile Workload Cards */}
+              <div className="md:hidden space-y-2.5">
+                {db.teachers.map(t => {
+                  const st = teacherStatsMap.get(t.teacherId) || { assigned: 0, completed: 0, remaining: 0 };
+                  return (
+                    <div key={t.teacherId} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <span className="font-mono text-[11px] text-slate-500 mr-1.5">{t.teacherId}</span>
+                          <span className="font-bold text-[#1B365D]">{t.teacherName}</span>
+                        </div>
+                        <Badge text={t.verificationStatus} />
+                      </div>
+                      <div className="text-[11px] text-slate-700">
+                        <b>{t.subjectGroup}</b> • {t.teachingSubjects}
+                      </div>
+                      <div className="flex items-center justify-between pt-1 border-t border-slate-200/70 text-[11px]">
+                        <span>Assigned: <b className="text-[#1B365D]">{st.assigned}</b> • Done: <b className="text-emerald-700">{st.completed}</b> • Rem: <b>{st.remaining}</b></span>
+                        <span className="text-slate-500">Limit {t.dailyLimit}/{t.weeklyLimit}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              {/* Desktop Workload Table */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-xs">
                 <thead>
                   <tr className="bg-slate-700 text-white">
                     <th className="p-2">ID</th>
@@ -1696,6 +2025,7 @@ export default function AcademicApp({
                   })}
                 </tbody>
               </table>
+              </div>
             </div>
           </div>
         )}
@@ -1746,11 +2076,11 @@ export default function AcademicApp({
               </table>
             </div>
 
-            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 shadow-sm">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 mb-3">
                 <h3 className="font-bold text-[#1B365D] text-sm">Complete Extracted Table of Contents ({filteredToc.length} Topics)</h3>
-                <div className="flex flex-wrap gap-2 text-xs">
-                  <select value={tocFile} onChange={e => setTocFile(e.target.value)} className="border rounded-lg px-2.5 py-1.5 bg-amber-50">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 text-xs">
+                  <select value={tocFile} onChange={e => setTocFile(e.target.value)} className="w-full sm:w-auto border rounded-lg px-2.5 py-1.5 bg-amber-50">
                     <option value="All">All Source Files</option>
                     {db.sourceFiles.filter(f => f.totalTopics > 0).map(f => <option key={f.fileId} value={f.fileId}>{f.fileId}: {f.fileName}</option>)}
                   </select>
@@ -1758,23 +2088,41 @@ export default function AcademicApp({
                     value={tocSearch}
                     onChange={e => setTocSearch(e.target.value)}
                     placeholder="Search chapter or topic..."
-                    className="border rounded-lg px-3 py-1.5 w-56"
+                    className="border rounded-lg px-3 py-1.5 w-full sm:w-56"
                   />
-                  <button
-                    onClick={() => exportToCSV('extracted_toc.csv', filteredToc)}
-                    className="flex items-center gap-1 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg font-semibold"
-                  >
-                    <Download className="w-3.5 h-3.5" /> CSV
-                  </button>
-                  <button
-                    onClick={() => exportSingleSheetXlsx('extracted_toc.xlsx', 'Table of Contents', filteredToc)}
-                    className="flex items-center gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-3 py-1.5 rounded-lg font-semibold"
-                  >
-                    <FileSpreadsheet className="w-3.5 h-3.5" /> .xlsx
-                  </button>
+                  <div className="grid grid-cols-2 sm:flex gap-2">
+                    <button
+                      onClick={() => exportToCSV('extracted_toc.csv', filteredToc)}
+                      className="flex items-center justify-center gap-1 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg font-semibold"
+                    >
+                      <Download className="w-3.5 h-3.5" /> CSV
+                    </button>
+                    <button
+                      onClick={() => exportSingleSheetXlsx('extracted_toc.xlsx', 'Table of Contents', filteredToc)}
+                      className="flex items-center justify-center gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-3 py-1.5 rounded-lg font-semibold"
+                    >
+                      <FileSpreadsheet className="w-3.5 h-3.5" /> .xlsx
+                    </button>
+                  </div>
                 </div>
               </div>
-              <div className="overflow-x-auto max-h-[500px] overflow-y-auto">
+              {/* Mobile TOC Cards */}
+              <div className="md:hidden space-y-2 max-h-[500px] overflow-y-auto">
+                {filteredToc.slice(0, 200).map(t => (
+                  <div key={t.topicId} className="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-xs space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-bold text-[#1B365D]">{t.topicId} • Ch {t.chapterNo}</span>
+                      <Badge text={t.verification} />
+                    </div>
+                    <div className="font-bold text-slate-900">{t.topicName}</div>
+                    <div className="flex items-center justify-between text-[11px] text-slate-600">
+                      <span>{t.courseName} — {t.subjectName}</span>
+                      <span>p. {t.pageNumber}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="hidden md:block overflow-x-auto max-h-[500px] overflow-y-auto">
                 <table className="w-full text-xs">
                   <thead className="sticky top-0 bg-[#1B365D] text-white">
                     <tr>
@@ -1840,7 +2188,7 @@ export default function AcademicApp({
                 <h3 className="font-bold text-[#1B365D] text-sm">Short Course Slots (Excluded from {db.meta.mainCoursesTarget.toLocaleString()} Main Target, Shares Conflict Engine)</h3>
                 <p className="text-xs text-slate-500">Add or update Short Course sessions below (requires Firebase Auth sign-in; auto-checks room & teacher double-booking).</p>
               </div>
-              <form onSubmit={handleAddShortCourse} className="grid grid-cols-2 sm:grid-cols-7 gap-2 text-xs bg-slate-50 p-3 rounded-lg border border-slate-200">
+              <form onSubmit={handleAddShortCourse} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2 text-xs bg-slate-50 p-3 rounded-lg border border-slate-200">
                 <select value={scTitle} onChange={e => setScTitle(e.target.value)} className="border rounded px-2 py-1.5 bg-white">
                   <option value="Short Course">Short Course</option>
                   <option value="Short Course 2">Short Course 2</option>
@@ -1849,7 +2197,7 @@ export default function AcademicApp({
                   value={scSubject}
                   onChange={e => setScSubject(e.target.value)}
                   placeholder="Subject / Topic"
-                  className="border rounded px-2 py-1.5 bg-white sm:col-span-2"
+                  className="border rounded px-2 py-1.5 bg-white lg:col-span-2"
                 />
                 <input
                   type="date"
@@ -1865,8 +2213,8 @@ export default function AcademicApp({
                 <select value={scTeacher} onChange={e => setScTeacher(e.target.value)} className="border rounded px-2 py-1.5 bg-white">
                   {db.teachers.map(t => <option key={t.teacherId} value={t.teacherId}>{t.teacherName}</option>)}
                 </select>
-                <div className="flex gap-1.5">
-                  <select value={scRoom} onChange={e => setScRoom(e.target.value)} className="border rounded px-2 py-1.5 bg-white flex-1">
+                <div className="flex gap-1.5 sm:col-span-2 lg:col-span-1">
+                  <select value={scRoom} onChange={e => setScRoom(e.target.value)} className="border rounded px-2 py-1.5 bg-white flex-1 min-w-0">
                     {db.rooms.map(r => <option key={r.roomId} value={r.roomId}>{r.roomName}</option>)}
                   </select>
                   <button type="submit" className="bg-[#1B365D] hover:bg-sky-900 text-white px-3 py-1.5 rounded font-semibold shrink-0">
@@ -1874,7 +2222,8 @@ export default function AcademicApp({
                   </button>
                 </div>
               </form>
-              <table className="w-full text-xs">
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs min-w-[680px]">
                 <thead>
                   <tr className="bg-slate-700 text-white">
                     <th className="p-2">ID</th>
@@ -1910,6 +2259,7 @@ export default function AcademicApp({
                   ))}
                 </tbody>
               </table>
+              </div>
             </div>
           </div>
         )}
@@ -1917,9 +2267,9 @@ export default function AcademicApp({
         {/* CONFLICTS & AUDIT LOG TAB */}
         {tab === 'conflicts' && (
           <div className="space-y-4">
-            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
-              <div className="flex justify-between items-center mb-3">
-                <h2 className="font-bold text-[#1B365D] text-base">Live Conflict Report ({validation.conflicts.length} Findings)</h2>
+            <div className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 shadow-sm">
+              <div className="flex flex-wrap justify-between items-center gap-2 mb-3">
+                <h2 className="font-bold text-[#1B365D] text-sm sm:text-base">Live Conflict Report ({validation.conflicts.length} Findings)</h2>
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => exportToCSV('conflict_report.csv', validation.conflicts as unknown as Record<string, unknown>[])}
@@ -1935,7 +2285,22 @@ export default function AcademicApp({
                   </button>
                 </div>
               </div>
-              <table className="w-full text-xs">
+              {/* Mobile Conflict Cards */}
+              <div className="md:hidden space-y-2.5">
+                {validation.conflicts.slice(0, 100).map(c => (
+                  <div key={c.conflictId} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono font-bold text-[#1B365D]">{c.conflictId} • {c.classId}</span>
+                      <Badge text={c.severity} />
+                    </div>
+                    <div className="font-bold text-slate-900">{c.type}</div>
+                    <div className="text-slate-700">{c.description}</div>
+                    <div className="text-[11px] text-slate-500">Fix: {c.suggestion}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-xs min-w-[640px]">
                 <thead>
                   <tr className="bg-[#1B365D] text-white">
                     <th className="p-2">ID</th>
@@ -1959,12 +2324,13 @@ export default function AcademicApp({
                   ))}
                 </tbody>
               </table>
+              </div>
             </div>
 
             {db.unscheduledClasses.length > 0 && (
-              <div className="bg-white rounded-xl border border-amber-200 p-4 shadow-sm overflow-x-auto">
+              <div className="bg-white rounded-xl border border-amber-200 p-3.5 sm:p-4 shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                  <div>
+                  <div className="min-w-0">
                     <h3 className="font-bold text-[#1B365D] text-sm">
                       Unscheduled Classes Report ({db.unscheduledClasses.length} Slots — Constraint-Protected)
                     </h3>
@@ -1974,12 +2340,28 @@ export default function AcademicApp({
                   </div>
                   <button
                     onClick={() => exportSingleSheetXlsx('unscheduled_classes.xlsx', 'Unscheduled Classes', db.unscheduledClasses)}
-                    className="flex items-center gap-1 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 px-3 py-1.5 rounded-lg text-xs font-semibold"
+                    className="flex items-center gap-1 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0"
                   >
                     <FileSpreadsheet className="w-3.5 h-3.5" /> .xlsx
                   </button>
                 </div>
-                <table className="w-full text-xs">
+                {/* Mobile Unscheduled Cards */}
+                <div className="md:hidden space-y-2 max-h-96 overflow-y-auto">
+                  {db.unscheduledClasses.slice(0, 100).map(u => (
+                    <div key={u.unschedId} className="rounded-xl border border-amber-200 bg-amber-50/60 p-2.5 text-xs space-y-1">
+                      <div className="flex items-center justify-between font-bold text-[#1B365D]">
+                        <span>{u.date} • {u.periodId}</span>
+                        <span className="font-mono text-[10px] text-amber-800">{u.unschedId}</span>
+                      </div>
+                      <div className="font-semibold text-slate-900">
+                        {courseMap.get(u.courseId)?.courseName || u.courseId} — {subjectMap.get(u.subjectId)?.subjectName || u.subjectId}
+                      </div>
+                      <div className="text-[11px] text-slate-700">{u.reason}</div>
+                    </div>
+                  ))}
+                </div>
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-xs min-w-[640px]">
                   <thead>
                     <tr className="bg-amber-700 text-white">
                       <th className="p-2">ID</th>
@@ -2003,12 +2385,27 @@ export default function AcademicApp({
                     ))}
                   </tbody>
                 </table>
+                </div>
               </div>
             )}
 
-            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
+            <div className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 shadow-sm">
               <h3 className="font-bold text-[#1B365D] text-sm mb-3">Modification Audit Log ({db.auditLog.length} Entries)</h3>
-              <table className="w-full text-xs">
+              {/* Mobile Audit Cards */}
+              <div className="md:hidden space-y-2 max-h-96 overflow-y-auto">
+                {db.auditLog.slice(0, 50).map(a => (
+                  <div key={a.changeId} className="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-xs space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-[11px] font-bold text-[#1B365D]">{a.changeId} • {a.classId}</span>
+                      <span className="text-[11px] text-slate-500">{a.modificationDate}</span>
+                    </div>
+                    <div className="font-semibold text-slate-800">{a.changedField}: {a.oldValue} → <span className="text-emerald-700">{a.newValue}</span></div>
+                    <div className="text-[11px] text-slate-600">{a.reason}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-xs min-w-[640px]">
                 <thead>
                   <tr className="bg-slate-700 text-white">
                     <th className="p-2">Change ID</th>
@@ -2034,6 +2431,7 @@ export default function AcademicApp({
                   ))}
                 </tbody>
               </table>
+              </div>
             </div>
           </div>
         )}
@@ -2050,8 +2448,8 @@ export default function AcademicApp({
 
         {/* USER GUIDE TAB */}
         {tab === 'guide' && (
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
-            <h2 className="font-bold text-[#1B365D] text-lg">ব্যবহারকারী নির্দেশিকা (Complete User Guide — Bangla)</h2>
+          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+            <h2 className="font-bold text-[#1B365D] text-base sm:text-lg">ব্যবহারকারী নির্দেশিকা (Complete User Guide — Bangla)</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs leading-relaxed">
               {[
                 ['Section A: সিস্টেম পরিচিতি', `৬টি মেইন কোর্স (54th BCS, BCS 53rd, Primary, NTRCA, ১১–২০তম গ্রেড, Bank Job) — প্রতিটিতে ৩টি সাপ্তাহিক ব্যাচ প্যাটার্ন (Sat-Mon-Wed, Sun-Tue-Thu, Fri-Sat), ২টি শর্ট কোর্স, ${db.teachers.length} জন ভেরিফাইড শিক্ষক, ৫টি রুম (Room 101–105), ${db.books.length}টি বই, ${db.chapters.length}টি অধ্যায় ও ${db.topics.length}টি টপিকসহ ১৮১ দিনের সম্পূর্ণ রুটিন।`],
@@ -2071,6 +2469,43 @@ export default function AcademicApp({
         )}
         </div>
       </main>
+
+      {/* Mobile Bottom Quick-Switch Navigation Bar */}
+      <nav
+        aria-label="Mobile Quick Navigation"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-1 pt-1 pb-safe shadow-[0_-4px_16px_rgba(15,35,66,0.08)] no-print"
+      >
+        <div className="grid grid-cols-6 gap-0.5 max-w-lg mx-auto">
+          {quickMobileTabs.map(qt => {
+            const active = tab === qt.key;
+            return (
+              <button
+                key={qt.key}
+                onClick={() => {
+                  setTab(qt.key);
+                  setMobileMenuOpen(false);
+                }}
+                className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[10px] font-semibold transition ${
+                  active ? 'bg-[#1B365D] text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                {qt.icon}
+                <span className="mt-0.5 truncate max-w-full">{qt.shortLabel}</span>
+              </button>
+            );
+          })}
+          <button
+            onClick={() => setMobileMenuOpen(true)}
+            className="flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[10px] font-semibold text-slate-600 hover:bg-slate-100 relative"
+          >
+            <Menu className="w-4 h-4" />
+            <span className="mt-0.5">All</span>
+            {validation.criticalCount > 0 && (
+              <span className="absolute top-1 right-2 w-2 h-2 rounded-full bg-rose-500" />
+            )}
+          </button>
+        </div>
+      </nav>
 
       {importModalOpen && (
         <ExcelImportModal

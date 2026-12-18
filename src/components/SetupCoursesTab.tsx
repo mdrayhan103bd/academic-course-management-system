@@ -154,7 +154,53 @@ export default function SetupCoursesTab({
           </button>
         </form>
 
-        <div className="overflow-x-auto">
+        <div className="md:hidden space-y-2.5">
+          {db.courses.map(c => (
+            <div key={c.courseId} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono font-bold text-slate-500">{c.courseId} • {c.courseType}</span>
+                <button
+                  onClick={() => handleToggleCourseStatus(c.courseId)}
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                    c.status === 'Active'
+                      ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                      : 'bg-slate-100 text-slate-600 border-slate-300'
+                  }`}
+                >
+                  {c.status}
+                </button>
+              </div>
+              <input
+                defaultValue={c.courseName}
+                onBlur={e => handleCourseRename(c.courseId, e.target.value)}
+                className="w-full border rounded-lg px-2.5 py-1.5 bg-amber-50/70 font-semibold text-[#1B365D]"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                <span className="font-mono">{c.startDate} → {c.endDate}</span>
+                <span>Target: <b>{c.sixMonthTarget}</b></span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] text-slate-500">Periods:</span>
+                {['P1', 'P2', 'P3', 'P4'].map(pid => {
+                  const on = c.allowedPeriods.includes(pid);
+                  return (
+                    <button
+                      key={pid}
+                      onClick={() => handleToggleCoursePeriod(c.courseId, pid)}
+                      className={`px-2 py-0.5 rounded text-[11px] font-bold border ${
+                        on ? 'bg-sky-100 text-sky-900 border-sky-300' : 'bg-slate-100 text-slate-400 border-slate-200'
+                      }`}
+                    >
+                      {pid}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
               <tr className="bg-[#1B365D] text-white">
@@ -233,7 +279,8 @@ export default function SetupCoursesTab({
               Mode: {db.setup.timeMode} (Switch)
             </button>
           </div>
-          <table className="w-full text-xs">
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs min-w-[440px]">
             <thead>
               <tr className="bg-slate-700 text-white">
                 <th className="p-2">Period</th>
@@ -266,7 +313,8 @@ export default function SetupCoursesTab({
                 </tr>
               ))}
             </tbody>
-          </table>
+            </table>
+          </div>
         </div>
 
         <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
@@ -290,7 +338,8 @@ export default function SetupCoursesTab({
             </div>
           </form>
 
-          <table className="w-full text-xs">
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs min-w-[440px]">
             <thead>
               <tr className="bg-slate-700 text-white">
                 <th className="p-2">ID</th>
@@ -313,7 +362,8 @@ export default function SetupCoursesTab({
                 </tr>
               ))}
             </tbody>
-          </table>
+            </table>
+          </div>
         </div>
       </div>
 
@@ -335,7 +385,7 @@ export default function SetupCoursesTab({
             ))}
           </div>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2 text-xs">
+        <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-7 gap-2 text-xs">
           {filteredCalendar.map(day => {
             const isHol = db.holidays.some(h => h.date === day.date && h.status === 'Active');
             const cnt = sessionCountByDate.get(day.date) || 0;

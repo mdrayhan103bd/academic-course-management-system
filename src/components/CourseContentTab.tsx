@@ -606,34 +606,34 @@ export default function CourseContentTab({
   return (
     <div className="space-y-4">
       {/* Header Banner */}
-      <div className="bg-gradient-to-r from-[#1B365D] via-[#173258] to-[#0F2342] text-white rounded-2xl p-5 shadow-md">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
+      <div className="bg-gradient-to-r from-[#1B365D] via-[#173258] to-[#0F2342] text-white rounded-2xl p-4 sm:p-5 shadow-md">
+        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3 sm:gap-4">
+          <div className="min-w-0">
             <div className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-bold text-sky-200 bg-white/10 px-2.5 py-1 rounded-full">
-              <Layers className="w-3.5 h-3.5" /> Course Content & Syllabus Manager
+              <Layers className="w-3.5 h-3.5" /> Course Content &amp; Syllabus Manager
             </div>
-            <h2 className="text-lg sm:text-xl font-bold mt-2">
+            <h2 className="text-base sm:text-xl font-bold mt-2 leading-snug">
               কোর্স → বই → অধ্যায়, টপিক, সাব-টপিক ও নির্ধারিত ক্লাস রুটিন ম্যানেজমেন্ট
             </h2>
-            <p className="text-xs text-sky-100/85 mt-1">
+            <p className="text-xs text-sky-100/85 mt-1 leading-relaxed">
               যেকোনো কোর্স ও বই সিলেক্ট করে সব টপিক দেখুন, এডিট করুন, নতুন সাব-টপিক যোগ করুন এবং কোন দিন কোন শিক্ষক ক্লাস নিবেন তা দেখুন ও পরিবর্তন করুন।
             </p>
           </div>
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex items-center gap-2 text-xs shrink-0">
             {!isSignedIn ? (
               <span className="inline-flex items-center gap-1.5 bg-amber-500/20 border border-amber-300/40 text-amber-100 px-3 py-1.5 rounded-lg font-semibold">
-                <Lock className="w-3.5 h-3.5" /> Read-Only (Sign in to save edits to Cloud)
+                <Lock className="w-3.5 h-3.5 shrink-0" /> Read-Only (Sign in to save edits to Cloud)
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 bg-emerald-500/25 border border-emerald-300/40 text-emerald-100 px-3 py-1.5 rounded-lg font-semibold">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Admin Cloud Sync Active
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Admin Cloud Sync Active
               </span>
             )}
           </div>
         </div>
 
         {/* Step 1: Course Selector Pills */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 mt-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 2xl:grid-cols-8 gap-2 mt-4">
           {db.courses.map(c => {
             const st = courseStatsMap.get(c.courseId) || { books: 0, topics: 0, subTopics: 0 };
             const active = selectedCourseId === c.courseId;
@@ -738,9 +738,9 @@ export default function CourseContentTab({
             </form>
           )}
 
-          <div className="space-y-2 max-h-[680px] overflow-y-auto pr-1">
+          <div className="flex lg:flex-col gap-2 overflow-x-auto lg:overflow-x-visible lg:max-h-[680px] lg:overflow-y-auto pb-1.5 lg:pb-0 lg:pr-1">
             {courseBooks.length === 0 ? (
-              <div className="text-xs text-slate-500 bg-slate-50 rounded-xl p-4 text-center border border-dashed border-slate-300">
+              <div className="w-full text-xs text-slate-500 bg-slate-50 rounded-xl p-4 text-center border border-dashed border-slate-300">
                 No books found for this course yet. Click <b>+ Add Book</b> above to create one.
               </div>
             ) : (
@@ -766,7 +766,7 @@ export default function CourseContentTab({
                       setEditingBookHeader(false);
                       setLinkingTopicId(null);
                     }}
-                    className={`w-full text-left rounded-xl p-3 border transition ${
+                    className={`min-w-[230px] sm:min-w-[250px] lg:min-w-0 lg:w-full shrink-0 text-left rounded-xl p-3 border transition ${
                       isSelected
                         ? 'bg-sky-50/90 border-[#1B365D] ring-1 ring-[#1B365D] shadow-xs'
                         : 'bg-white border-slate-200 hover:border-sky-300 hover:bg-slate-50'
@@ -821,9 +821,9 @@ export default function CourseContentTab({
           ) : (
             <>
               {/* Active Book Header & Faculty Spotlight */}
-              <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="space-y-1 flex-1 min-w-[260px]">
+              <div className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-5 shadow-xs space-y-4">
+                <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-3">
+                  <div className="space-y-1 flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2 text-[11px]">
                       <span className="font-mono font-bold px-2 py-0.5 rounded bg-[#1B365D] text-white">
                         {activeBook.bookId}
@@ -905,37 +905,39 @@ export default function CourseContentTab({
                   </div>
 
                   {/* Quick Actions */}
-                  <div className="flex flex-wrap items-center gap-2 text-xs no-print">
-                    <div className="flex bg-slate-100 p-1 rounded-xl border border-slate-200">
+                  <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 text-xs no-print shrink-0">
+                    <div className="grid grid-cols-2 sm:flex bg-slate-100 p-1 rounded-xl border border-slate-200">
                       <button
                         onClick={() => setBookViewMode('syllabus')}
-                        className={`px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 ${
+                        className={`px-2.5 sm:px-3 py-1.5 rounded-lg font-semibold flex items-center justify-center gap-1.5 ${
                           bookViewMode === 'syllabus' ? 'bg-white text-[#1B365D] shadow-xs' : 'text-slate-600'
                         }`}
                       >
-                        <BookOpen className="w-3.5 h-3.5" /> Topics & Sub-Topics
+                        <BookOpen className="w-3.5 h-3.5 shrink-0" /> <span>Topics &amp; Sub-Topics</span>
                       </button>
                       <button
                         onClick={() => setBookViewMode('schedule')}
-                        className={`px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 ${
+                        className={`px-2.5 sm:px-3 py-1.5 rounded-lg font-semibold flex items-center justify-center gap-1.5 ${
                           bookViewMode === 'schedule' ? 'bg-white text-[#1B365D] shadow-xs' : 'text-slate-600'
                         }`}
                       >
-                        <Calendar className="w-3.5 h-3.5" /> Day & Teacher Plan ({bookDirectSessions.length})
+                        <Calendar className="w-3.5 h-3.5 shrink-0" /> <span>Day Plan ({bookDirectSessions.length})</span>
                       </button>
                     </div>
-                    <button
-                      onClick={handleExportBookXlsx}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold"
-                    >
-                      <FileSpreadsheet className="w-3.5 h-3.5" /> Export .xlsx
-                    </button>
-                    <button
-                      onClick={() => window.print()}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold"
-                    >
-                      <Printer className="w-3.5 h-3.5" /> Print
-                    </button>
+                    <div className="grid grid-cols-2 sm:flex gap-2">
+                      <button
+                        onClick={handleExportBookXlsx}
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold"
+                      >
+                        <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" /> Export .xlsx
+                      </button>
+                      <button
+                        onClick={() => window.print()}
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold"
+                      >
+                        <Printer className="w-3.5 h-3.5 shrink-0" /> Print
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -1000,8 +1002,8 @@ export default function CourseContentTab({
                 <>
                   {/* Search, Filter & + Add Chapter Bar */}
                   <div className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs space-y-3 no-print">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <div className="relative flex-1 min-w-[220px]">
+                    <div className="flex flex-col md:flex-row md:flex-wrap md:items-center justify-between gap-2 text-xs">
+                      <div className="relative flex-1 min-w-0">
                         <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
                         <input
                           value={searchQuery}
@@ -1014,7 +1016,7 @@ export default function CourseContentTab({
                       <select
                         value={teacherFilter}
                         onChange={e => setTeacherFilter(e.target.value)}
-                        className="border border-slate-300 rounded-xl px-2.5 py-1.5 bg-amber-50/70 font-semibold text-slate-800"
+                        className="w-full md:w-auto border border-slate-300 rounded-xl px-2.5 py-1.5 bg-amber-50/70 font-semibold text-slate-800"
                       >
                         <option value="All">All Teachers (সব শিক্ষক)</option>
                         {bookFaculty.scheduledTeachers.map(t => (
@@ -1024,7 +1026,7 @@ export default function CourseContentTab({
                         ))}
                       </select>
 
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           onClick={() => toggleAllChapters(false)}
                           className="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold text-slate-700"
@@ -1134,28 +1136,28 @@ export default function CourseContentTab({
                         return (
                           <div key={chapter.chapterId} className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
                             {/* Chapter Header */}
-                            <div className="bg-slate-50/90 border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex items-start gap-2.5 flex-1 min-w-[240px]">
+                            <div className="bg-slate-50/90 border-b border-slate-200 px-3 sm:px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                              <div className="flex items-start gap-2.5 flex-1 min-w-0">
                                 <button
                                   onClick={() =>
                                     setCollapsedChapters(prev => ({ ...prev, [chapter.chapterId]: !prev[chapter.chapterId] }))
                                   }
-                                  className="p-1 rounded-lg hover:bg-slate-200/70 text-[#1B365D] mt-0.5 no-print"
+                                  className="p-1 rounded-lg hover:bg-slate-200/70 text-[#1B365D] mt-0.5 no-print shrink-0"
                                 >
                                   {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                                 </button>
 
                                 {editingChapterId === chapter.chapterId ? (
-                                  <div className="flex flex-wrap items-center gap-2 flex-1 text-xs">
+                                  <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0 text-xs">
                                     <input
                                       value={editChapterNo}
                                       onChange={e => setEditChapterNo(e.target.value)}
-                                      className="w-28 border rounded-lg px-2 py-1 bg-white font-semibold"
+                                      className="w-24 sm:w-28 border rounded-lg px-2 py-1 bg-white font-semibold"
                                     />
                                     <input
                                       value={editChapterName}
                                       onChange={e => setEditChapterName(e.target.value)}
-                                      className="flex-1 min-w-[200px] border rounded-lg px-2.5 py-1 bg-white font-bold"
+                                      className="flex-1 min-w-0 border rounded-lg px-2.5 py-1 bg-white font-bold"
                                     />
                                     <input
                                       value={editChapterPage}
@@ -1367,7 +1369,7 @@ export default function CourseContentTab({
                                           </div>
 
                                           {/* Right Panel: Scheduled Date & Assigned Teacher ("কোন দিন কে ক্লাস নিবেন") */}
-                                          <div className="xl:w-[440px] shrink-0 bg-slate-50/90 border border-slate-200 rounded-xl p-2.5 space-y-2 text-xs">
+                                          <div className="w-full xl:w-[320px] 2xl:w-[400px] shrink-0 bg-slate-50/90 border border-slate-200 rounded-xl p-2.5 space-y-2 text-xs">
                                             <div className="flex items-center justify-between gap-2">
                                               <span className="font-bold text-[#1B365D] flex items-center gap-1 text-[11px]">
                                                 <Calendar className="w-3.5 h-3.5 text-sky-700" /> কোন দিন ও কোন শিক্ষক ক্লাস নিবেন:
@@ -1515,40 +1517,42 @@ export default function CourseContentTab({
                                                     }`}
                                                   >
                                                     {editingSubKey === subKey ? (
-                                                      <div className="flex flex-wrap items-center gap-1.5 flex-1">
+                                                      <div className="grid grid-cols-1 sm:grid-cols-12 items-center gap-1.5 w-full">
                                                         <input
                                                           value={editSubTitle}
                                                           onChange={e => setEditSubTitle(e.target.value)}
-                                                          className="flex-1 min-w-[180px] border rounded px-2 py-1 bg-white"
+                                                          className="sm:col-span-6 border rounded px-2 py-1 bg-white min-w-0"
                                                         />
                                                         <input
                                                           value={editSubPage}
                                                           onChange={e => setEditSubPage(e.target.value)}
                                                           placeholder="Page"
-                                                          className="w-20 border rounded px-2 py-1 bg-white"
+                                                          className="sm:col-span-2 border rounded px-2 py-1 bg-white min-w-0"
                                                         />
                                                         <input
                                                           value={editSubNotes}
                                                           onChange={e => setEditSubNotes(e.target.value)}
                                                           placeholder="Note"
-                                                          className="w-32 border rounded px-2 py-1 bg-white"
+                                                          className="sm:col-span-2 border rounded px-2 py-1 bg-white min-w-0"
                                                         />
-                                                        <button
-                                                          onClick={() => handleSaveSubTopicEdit(tp, st.subTopicId)}
-                                                          className="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold"
-                                                        >
-                                                          Save
-                                                        </button>
-                                                        <button
-                                                          onClick={() => setEditingSubKey(null)}
-                                                          className="px-2 py-1 rounded border bg-white text-slate-600"
-                                                        >
-                                                          Cancel
-                                                        </button>
+                                                        <div className="sm:col-span-2 flex gap-1 justify-end">
+                                                          <button
+                                                            onClick={() => handleSaveSubTopicEdit(tp, st.subTopicId)}
+                                                            className="flex-1 sm:flex-initial px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold"
+                                                          >
+                                                            Save
+                                                          </button>
+                                                          <button
+                                                            onClick={() => setEditingSubKey(null)}
+                                                            className="flex-1 sm:flex-initial px-2 py-1 rounded border bg-white text-slate-600"
+                                                          >
+                                                            Cancel
+                                                          </button>
+                                                        </div>
                                                       </div>
                                                     ) : (
                                                       <>
-                                                        <label className="flex items-center gap-2 cursor-pointer flex-1 min-w-[200px]">
+                                                        <label className="flex items-start sm:items-center gap-2 cursor-pointer flex-1 min-w-0">
                                                           <input
                                                             type="checkbox"
                                                             checked={Boolean(st.completed)}
@@ -1624,7 +1628,7 @@ export default function CourseContentTab({
                                               e.preventDefault();
                                               handleAddSubTopic(tp);
                                             }}
-                                            className="flex flex-wrap items-center gap-1.5 text-xs no-print"
+                                            className="grid grid-cols-2 sm:grid-cols-12 items-center gap-1.5 text-xs no-print"
                                           >
                                             <input
                                               value={draft.title}
@@ -1635,7 +1639,7 @@ export default function CourseContentTab({
                                                 }))
                                               }
                                               placeholder="+ নতুন সাব-টপিক লিখুন (যেমন: উদাহরণ, অনুশীলনী বা MCQ আলোচনা)..."
-                                              className="flex-1 min-w-[200px] border border-slate-200 focus:border-[#1B365D] rounded-lg px-2.5 py-1.5 bg-slate-50/60 focus:bg-white outline-none"
+                                              className="col-span-2 sm:col-span-6 border border-slate-200 focus:border-[#1B365D] rounded-lg px-2.5 py-1.5 bg-slate-50/60 focus:bg-white outline-none min-w-0"
                                             />
                                             <input
                                               value={draft.page}
@@ -1646,7 +1650,7 @@ export default function CourseContentTab({
                                                 }))
                                               }
                                               placeholder="Page"
-                                              className="w-20 border border-slate-200 rounded-lg px-2 py-1.5 bg-slate-50/60 focus:bg-white outline-none"
+                                              className="col-span-1 sm:col-span-2 border border-slate-200 rounded-lg px-2 py-1.5 bg-slate-50/60 focus:bg-white outline-none min-w-0"
                                             />
                                             <input
                                               value={draft.notes}
@@ -1657,14 +1661,14 @@ export default function CourseContentTab({
                                                 }))
                                               }
                                               placeholder="Note (optional)"
-                                              className="w-32 border border-slate-200 rounded-lg px-2 py-1.5 bg-slate-50/60 focus:bg-white outline-none"
+                                              className="col-span-1 sm:col-span-2 border border-slate-200 rounded-lg px-2 py-1.5 bg-slate-50/60 focus:bg-white outline-none min-w-0"
                                             />
                                             <button
                                               type="submit"
                                               disabled={!draft.title.trim()}
-                                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#1B365D] hover:bg-sky-900 disabled:opacity-40 text-white font-semibold"
+                                              className="col-span-2 sm:col-span-2 inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg bg-[#1B365D] hover:bg-sky-900 disabled:opacity-40 text-white font-semibold"
                                             >
-                                              <Plus className="w-3.5 h-3.5" /> Add Sub-Topic
+                                              <Plus className="w-3.5 h-3.5 shrink-0" /> Add Sub
                                             </button>
                                           </form>
                                         </div>
@@ -1698,7 +1702,61 @@ export default function CourseContentTab({
                       এই বইয়ের সাথে এখনো কোনো নির্ধারিত ক্লাস সেশন লিংক করা হয়নি। <b>Topics & Sub-Topics</b> ভিউ থেকে বা Class Distribution থেকে সেশন লিংক করুন।
                     </div>
                   ) : (
-                    <table className="w-full text-xs">
+                    <>
+                      {/* Mobile Card View for Book Day-by-Day Schedule */}
+                      <div className="md:hidden space-y-2.5">
+                        {bookDirectSessions.map(s => {
+                          const tName = teacherMap.get(s.teacherId)?.teacherName || s.teacherId;
+                          const rName = roomMap.get(s.roomId)?.roomName || s.roomId;
+                          const matchedTopic = bookTopics.find(t => t.topicId === s.topicId);
+                          return (
+                            <div key={s.classId} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2 text-xs">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-bold text-[#1B365D]">
+                                  {formatDateWithDay(s.scheduledDate)} • {s.periodId} ({s.startTime})
+                                </span>
+                                <span className={`px-2 py-0.5 rounded border text-[10px] font-bold ${statusBadgeCls(s.classStatus)}`}>
+                                  {s.classStatus}
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between text-[11px] text-slate-700">
+                                <span className="font-semibold text-sky-900">{tName} • {rName}</span>
+                                <span className="font-mono text-slate-500">{s.classId}</span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <select
+                                  value={s.topicId}
+                                  onChange={e => {
+                                    const tp = bookTopics.find(x => x.topicId === e.target.value);
+                                    if (tp) onAssignSessionTopic(s.classId, tp.bookId, tp.chapterId, tp.topicId);
+                                  }}
+                                  className="flex-1 min-w-0 border border-slate-200 rounded-lg px-2 py-1.5 bg-amber-50/60 text-[11px]"
+                                >
+                                  {!matchedTopic && (
+                                    <option value={s.topicId}>{s.topicId} (Current)</option>
+                                  )}
+                                  {bookTopics.map(tp => (
+                                    <option key={tp.topicId} value={tp.topicId}>
+                                      {tp.topicNo}: {tp.topicName.slice(0, 60)}
+                                    </option>
+                                  ))}
+                                </select>
+                                <button
+                                  onClick={() => onOpenSessionModal(s)}
+                                  className="p-2 rounded-lg bg-white border border-slate-300 text-[#1B365D] shrink-0 no-print"
+                                  title="Edit Date, Teacher, Period or Status"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Desktop Table View for Book Day-by-Day Schedule */}
+                      <div className="hidden md:block overflow-x-auto">
+                        <table className="w-full text-xs">
                       <thead>
                         <tr className="bg-[#1B365D] text-white">
                           <th className="p-2 text-left">Class ID</th>
@@ -1765,7 +1823,9 @@ export default function CourseContentTab({
                           );
                         })}
                       </tbody>
-                    </table>
+                        </table>
+                      </div>
+                    </>
                   )}
                 </div>
               )}

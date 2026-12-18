@@ -125,21 +125,21 @@ export default function SessionActionModal({
   const hasCritical = liveWarnings.some(w => w.severity === 'Critical');
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4 no-print">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-xl overflow-hidden">
-        <div className="bg-gradient-to-r from-[#1B365D] to-[#0F2342] text-white px-5 py-4 flex items-center justify-between">
-          <div>
-            <div className="text-[11px] uppercase tracking-wider text-sky-200 font-semibold">
+    <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 no-print">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-xl max-h-[92dvh] flex flex-col overflow-hidden">
+        <div className="bg-gradient-to-r from-[#1B365D] to-[#0F2342] text-white px-4 sm:px-5 py-3.5 sm:py-4 flex items-center justify-between gap-2 shrink-0">
+          <div className="min-w-0">
+            <div className="text-[11px] uppercase tracking-wider text-sky-200 font-semibold truncate">
               {session.classId} • {course?.courseName}
             </div>
-            <h3 className="font-bold text-base mt-0.5">{subject?.subjectName} — Edit / Reschedule Session</h3>
+            <h3 className="font-bold text-sm sm:text-base mt-0.5 truncate">{subject?.subjectName} — Edit / Reschedule Session</h3>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-white/15">
+          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-white/15 shrink-0" aria-label="Close modal">
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-5 space-y-4 text-xs">
+        <div className="p-4 sm:p-5 space-y-4 text-xs overflow-y-auto flex-1">
           {!isSignedIn && (
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-center gap-2 text-amber-900">
               <Lock className="w-4 h-4 text-amber-600 shrink-0" />
@@ -318,11 +318,11 @@ export default function SessionActionModal({
           )}
         </div>
 
-        <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+        <div className="px-4 sm:px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
           <span className="text-[11px] text-slate-500">
             {hasCritical ? 'Warning: Critical conflicts exist above' : 'Ready to save & log audit entry'}
           </span>
-          <div className="flex gap-2">
+          <div className="grid grid-cols-2 sm:flex gap-2">
             <button
               onClick={onClose}
               className="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700"

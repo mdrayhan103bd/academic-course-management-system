@@ -193,43 +193,43 @@ export default function DashboardTab({
   return (
     <div className="space-y-5">
       {/* 1. Hero Daily Operations Spotlight */}
-      <div className="rounded-2xl bg-gradient-to-br from-[#1B365D] via-[#173258] to-[#0F2342] text-white p-5 shadow-md">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
+      <div className="rounded-2xl bg-gradient-to-br from-[#1B365D] via-[#173258] to-[#0F2342] text-white p-4 sm:p-5 shadow-md">
+        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3 sm:gap-4">
+          <div className="min-w-0">
             <div className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-bold text-sky-200 bg-white/10 px-2.5 py-1 rounded-full">
               <CalendarCheck className="w-3.5 h-3.5" /> Daily Spotlight • {dailyDate}
             </div>
-            <h2 className="text-lg sm:text-xl font-extrabold mt-2">
+            <h2 className="text-base sm:text-xl font-extrabold mt-2 leading-snug">
               আজকের কোর্স-ভিত্তিক শিক্ষক তালিকা ও দৈনিক সারসংক্ষেপ ({todaySummary.total} Classes • {todaySummary.done} Completed)
             </h2>
-            <p className="text-xs text-slate-300 mt-1">
+            <p className="text-xs text-slate-300 mt-1 leading-relaxed">
               ১-শিক্ষক কোর্স-ডে ব্লক নিয়ম: প্রতিটি কোর্সে ওই দিনের সব পিরিয়ড ১ জন শিক্ষকের নিজ বিষয়ে বরাদ্দ • ৫টি ক্লাসরুম (Room 101–105)
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2 shrink-0">
             <button
               onClick={() => onNavigate('daily')}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-[#1B365D] hover:bg-sky-50 text-xs font-bold shadow-xs"
+              className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-[#1B365D] hover:bg-sky-50 text-xs font-bold shadow-xs"
             >
-              <Printer className="w-4 h-4" /> Daily Schedule & A4 Print
+              <Printer className="w-4 h-4 shrink-0" /> Daily Schedule &amp; A4 Print
             </button>
             <button
               onClick={() => onNavigate('content')}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-400/20 border border-sky-200/30 text-white hover:bg-sky-400/30 text-xs font-bold"
+              className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-400/20 border border-sky-200/30 text-white hover:bg-sky-400/30 text-xs font-bold"
             >
-              <BookOpen className="w-4 h-4" /> Course Content Manager
+              <BookOpen className="w-4 h-4 shrink-0" /> Course Content Manager
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5 mt-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2 sm:gap-2.5 mt-4">
           {todaySummary.byCourse.map(item => (
-            <div key={item.courseName} className={`rounded-xl backdrop-blur border p-3 ${item.count > 0 ? 'bg-white/10 border-white/15' : 'bg-white/5 border-white/10 opacity-75'}`}>
-              <div className="flex items-center justify-between text-xs font-bold text-sky-200 gap-1">
+            <div key={item.courseName} className={`rounded-xl backdrop-blur border p-2.5 sm:p-3 min-w-0 ${item.count > 0 ? 'bg-white/10 border-white/15' : 'bg-white/5 border-white/10 opacity-75'}`}>
+              <div className="flex items-center justify-between text-[11px] sm:text-xs font-bold text-sky-200 gap-1">
                 <span className="truncate">{item.courseName}</span>
                 <span className="bg-white/15 px-1.5 py-0.5 rounded text-[10px] shrink-0">{item.count} cls</span>
               </div>
-              <div className="font-bold text-sm text-white mt-1 truncate">{item.teacherName}</div>
+              <div className="font-bold text-xs sm:text-sm text-white mt-1 truncate">{item.teacherName}</div>
               <div className="text-[11px] text-slate-300 truncate">{item.subjectName}</div>
               {item.batchTrack && (
                 <div className="text-[10px] text-sky-300/90 font-semibold mt-0.5 truncate">{item.batchTrack}</div>
@@ -240,10 +240,10 @@ export default function DashboardTab({
       </div>
 
       {/* 2. Interactive Filter Strip */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-4 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <div className="flex items-center gap-2">
-            <h3 className="font-bold text-[#1B365D] text-sm">Interactive Global Filters (সব চার্ট ও রিপোর্ট ফিল্টার করুন)</h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="font-bold text-[#1B365D] text-xs sm:text-sm">Interactive Global Filters (সব চার্ট ও রিপোর্ট ফিল্টার করুন)</h3>
             {hasFilters && (
               <button
                 onClick={resetFilters}
@@ -253,32 +253,32 @@ export default function DashboardTab({
               </button>
             )}
           </div>
-          <span className="text-xs font-bold text-[#1B365D] bg-sky-50 border border-sky-200 px-3 py-1 rounded-full">
-            Matched: {filteredSessions.length.toLocaleString()} / {db.classSessions.length.toLocaleString()} Sessions
+          <span className="text-[11px] sm:text-xs font-bold text-[#1B365D] bg-sky-50 border border-sky-200 px-2.5 sm:px-3 py-1 rounded-full">
+            Matched: {filteredSessions.length.toLocaleString()} / {db.classSessions.length.toLocaleString()}
           </span>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
-          <select value={fCourse} onChange={e => setFCourse(e.target.value)} className="border border-slate-200 rounded-xl px-2.5 py-2 bg-slate-50 font-medium">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-2.5 text-xs">
+          <select value={fCourse} onChange={e => setFCourse(e.target.value)} className="w-full min-w-0 truncate border border-slate-200 rounded-xl px-2.5 py-2 bg-slate-50 font-medium">
             <option value="All">Course: All ({db.courses.length})</option>
             {db.courses.map(c => <option key={c.courseId} value={c.courseName}>{c.courseName}</option>)}
           </select>
-          <select value={fSubject} onChange={e => setFSubject(e.target.value)} className="border border-slate-200 rounded-xl px-2.5 py-2 bg-slate-50 font-medium">
+          <select value={fSubject} onChange={e => setFSubject(e.target.value)} className="w-full min-w-0 truncate border border-slate-200 rounded-xl px-2.5 py-2 bg-slate-50 font-medium">
             <option value="All">Subject: All</option>
             {[...new Set(db.subjects.map(s => s.subjectName))].map(sn => <option key={sn} value={sn}>{sn}</option>)}
           </select>
-          <select value={fTeacher} onChange={e => setFTeacher(e.target.value)} className="border border-slate-200 rounded-xl px-2.5 py-2 bg-slate-50 font-medium">
+          <select value={fTeacher} onChange={e => setFTeacher(e.target.value)} className="w-full min-w-0 truncate border border-slate-200 rounded-xl px-2.5 py-2 bg-slate-50 font-medium">
             <option value="All">Teacher: All ({db.teachers.length})</option>
             {db.teachers.map(t => <option key={t.teacherId} value={t.teacherName}>{t.teacherName}</option>)}
           </select>
-          <select value={fMonth} onChange={e => setFMonth(e.target.value)} className="border border-slate-200 rounded-xl px-2.5 py-2 bg-slate-50 font-medium">
+          <select value={fMonth} onChange={e => setFMonth(e.target.value)} className="w-full min-w-0 truncate border border-slate-200 rounded-xl px-2.5 py-2 bg-slate-50 font-medium">
             <option value="All">Month: All (6M)</option>
             {MONTHS.map(m => <option key={m} value={m}>{m}</option>)}
           </select>
-          <select value={fRoom} onChange={e => setFRoom(e.target.value)} className="border border-slate-200 rounded-xl px-2.5 py-2 bg-slate-50 font-medium">
+          <select value={fRoom} onChange={e => setFRoom(e.target.value)} className="w-full min-w-0 truncate border border-slate-200 rounded-xl px-2.5 py-2 bg-slate-50 font-medium">
             <option value="All">Room: All (5)</option>
             {db.rooms.map(r => <option key={r.roomId} value={r.roomName}>{r.roomName}</option>)}
           </select>
-          <select value={fStatus} onChange={e => setFStatus(e.target.value)} className="border border-slate-200 rounded-xl px-2.5 py-2 bg-slate-50 font-medium">
+          <select value={fStatus} onChange={e => setFStatus(e.target.value)} className="w-full min-w-0 truncate border border-slate-200 rounded-xl px-2.5 py-2 bg-slate-50 font-medium">
             <option value="All">Status: All</option>
             {['Planned', 'Completed', 'Cancelled', 'Rescheduled', 'Pending'].map(st => <option key={st} value={st}>{st}</option>)}
           </select>
@@ -286,7 +286,7 @@ export default function DashboardTab({
       </div>
 
       {/* 3. Clickable KPI Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
         {[
           {
             label: 'Total Scheduled (6M)',
@@ -356,23 +356,47 @@ export default function DashboardTab({
           <button
             key={i}
             onClick={() => onNavigate(card.target)}
-            className="text-left bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs hover:shadow-md hover:border-[#1B365D]/40 transition group"
+            className="text-left bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-4 shadow-xs hover:shadow-md hover:border-[#1B365D]/40 transition group min-w-0"
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500">{card.label}</span>
-              <span className={`p-2 rounded-xl ${card.bg} group-hover:scale-105 transition`}>{card.icon}</span>
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[11px] sm:text-xs font-semibold text-slate-500 truncate">{card.label}</span>
+              <span className={`p-1.5 sm:p-2 rounded-xl ${card.bg} group-hover:scale-105 transition shrink-0`}>{card.icon}</span>
             </div>
-            <div className="text-2xl font-extrabold text-[#1B365D] mt-2">{card.val}</div>
-            <div className="text-[11px] text-slate-400 mt-0.5">{card.sub}</div>
+            <div className="text-xl sm:text-2xl font-extrabold text-[#1B365D] mt-1.5 sm:mt-2">{card.val}</div>
+            <div className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 truncate">{card.sub}</div>
           </button>
         ))}
       </div>
 
       {/* 4. Course Overview + Subject Progress Report */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-5">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-4 shadow-xs">
           <h3 className="font-bold text-[#1B365D] text-sm mb-3">Course-wise 6-Month Progress (কোর্সভিত্তিক সারসংক্ষেপ)</h3>
-          <div className="overflow-x-auto">
+          {/* Mobile Course Progress Cards */}
+          <div className="sm:hidden space-y-2.5">
+            {db.courses.filter(c => c.courseType === 'Main').map(c => {
+              const list = filteredSessions.filter(s => s.courseId === c.courseId && s.classStatus !== 'Cancelled');
+              const done = list.filter(s => s.classStatus === 'Completed').length;
+              const pct = list.length ? (done / list.length) * 100 : 0;
+              return (
+                <div key={c.courseId} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-[#1B365D]">{c.courseName}</span>
+                    <span className="font-bold text-emerald-700">{done} / {list.length} ({pct.toFixed(1)}%)</span>
+                  </div>
+                  <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+                    <div className="bg-emerald-500 h-2 transition-all" style={{ width: `${pct}%` }} />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-slate-500">
+                    <span>Daily Target: <b>{c.dailyTarget}</b></span>
+                    <span>Weekly Target: <b>{c.weeklyTarget}</b></span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {/* Desktop/Tablet Table */}
+          <div className="hidden sm:block overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
                 <tr className="bg-[#1B365D] text-white">

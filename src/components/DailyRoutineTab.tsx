@@ -130,25 +130,25 @@ export default function DailyRoutineTab({
   return (
     <div className="space-y-4">
       {/* Interactive Daily Control Bar (Hidden in Print) */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-3 no-print">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#1B365D] text-white flex items-center justify-center shrink-0">
-              <Calendar className="w-5 h-5" />
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-4 shadow-xs space-y-3 no-print">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#1B365D] text-white flex items-center justify-center shrink-0">
+              <Calendar className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-bold text-[#1B365D] text-base sm:text-lg">Daily Schedule & Classroom Board</h2>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-100 text-sky-900">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <h2 className="font-bold text-[#1B365D] text-sm sm:text-lg">Daily Schedule &amp; Classroom Board</h2>
+                <span className="px-2 sm:px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-bold bg-sky-100 text-sky-900">
                   {getWeekdayBn(dailyDate)}
                 </span>
                 {activeHoliday && (
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-bold bg-rose-100 text-rose-800 border border-rose-200">
                     Holiday: {activeHoliday.holidayName}
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5">
                 5 Classrooms (Room 101–105) • {daySessions.length} Main Classes ({totalCompletedToday} Completed)
                 {dayShortCourses.length > 0 ? ` • ${dayShortCourses.length} Short Course` : ''}
               </p>
@@ -156,58 +156,60 @@ export default function DailyRoutineTab({
           </div>
 
           {/* Action Buttons */}
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 text-xs">
+            <div className="grid grid-cols-3 sm:flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 w-full sm:w-auto">
               <button
                 onClick={() => setViewMode('grid')}
-                className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg font-semibold transition ${
+                className={`flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg font-semibold transition truncate ${
                   viewMode === 'grid' ? 'bg-white text-[#1B365D] shadow-xs' : 'text-slate-600'
                 }`}
               >
-                <Grid className="w-3.5 h-3.5" /> 5×4 Room Grid
+                <Grid className="w-3.5 h-3.5 shrink-0" /> <span>5×4 <span className="hidden min-[420px]:inline">Grid</span></span>
               </button>
               <button
                 onClick={() => setViewMode('list')}
-                className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg font-semibold transition ${
+                className={`flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg font-semibold transition truncate ${
                   viewMode === 'list' ? 'bg-white text-[#1B365D] shadow-xs' : 'text-slate-600'
                 }`}
               >
-                <List className="w-3.5 h-3.5" /> List View
+                <List className="w-3.5 h-3.5 shrink-0" /> <span>List</span>
               </button>
               <button
                 onClick={() => setViewMode('printPreview')}
-                className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg font-semibold transition ${
+                className={`flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg font-semibold transition truncate ${
                   viewMode === 'printPreview' ? 'bg-white text-[#1B365D] shadow-xs' : 'text-slate-600'
                 }`}
               >
-                <Printer className="w-3.5 h-3.5" /> A4 Print Preview
+                <Printer className="w-3.5 h-3.5 shrink-0" /> <span>A4 <span className="hidden min-[420px]:inline">Preview</span></span>
               </button>
             </div>
 
-            <button
-              onClick={handleExportDailyXlsx}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5" /> Daily .xlsx
-            </button>
+            <div className="grid grid-cols-2 sm:flex items-center gap-2">
+              <button
+                onClick={handleExportDailyXlsx}
+                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" /> Daily .xlsx
+              </button>
 
-            <button
-              onClick={() => window.print()}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1B365D] hover:bg-[#0F2342] text-white font-bold shadow-xs"
-            >
-              <Printer className="w-4 h-4" /> Print Daily Schedule (A4)
-            </button>
+              <button
+                onClick={() => window.print()}
+                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#1B365D] hover:bg-[#0F2342] text-white font-bold shadow-xs"
+              >
+                <Printer className="w-4 h-4 shrink-0" /> <span className="truncate">Print (A4)</span>
+              </button>
+            </div>
           </div>
         </div>
 
         {/* Date Stepper & Course Filter */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-2 border-t border-slate-100">
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               onClick={() => setDailyDate(shiftDate(dailyDate, -1, db.setup.startDate, db.setup.endDate))}
               className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700"
             >
-              <ChevronLeft className="w-4 h-4" /> Prev Day
+              <ChevronLeft className="w-4 h-4" /> Prev
             </button>
             <input
               type="date"
@@ -215,13 +217,13 @@ export default function DailyRoutineTab({
               max={db.setup.endDate}
               value={dailyDate}
               onChange={e => setDailyDate(e.target.value)}
-              className="border border-slate-300 rounded-lg px-3 py-1.5 text-xs bg-amber-50/70 font-bold text-[#1B365D]"
+              className="flex-1 sm:flex-initial min-w-[140px] border border-slate-300 rounded-lg px-2.5 sm:px-3 py-1.5 text-xs bg-amber-50/70 font-bold text-[#1B365D]"
             />
             <button
               onClick={() => setDailyDate(shiftDate(dailyDate, 1, db.setup.startDate, db.setup.endDate))}
               className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700"
             >
-              Next Day <ChevronRight className="w-4 h-4" />
+              Next <ChevronRight className="w-4 h-4" />
             </button>
             <button
               onClick={() => setDailyDate(db.setup.startDate)}
@@ -231,8 +233,8 @@ export default function DailyRoutineTab({
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="font-semibold text-slate-500">Course Filter:</span>
+          <div className="flex items-center gap-1.5 text-xs overflow-x-auto no-scrollbar pb-1 sm:pb-0 sm:flex-wrap">
+            <span className="font-semibold text-slate-500 shrink-0">Course:</span>
             {['All', ...db.courses.filter(c => c.courseType === 'Main').map(c => c.courseId)].map(cid => {
               const mainCnt = db.courses.filter(c => c.courseType === 'Main').length;
               const label = cid === 'All' ? `All ${mainCnt} Courses` : courseMap.get(cid)?.courseName || cid;
@@ -240,7 +242,7 @@ export default function DailyRoutineTab({
                 <button
                   key={cid}
                   onClick={() => setCourseFilter(cid)}
-                  className={`px-2.5 py-1 rounded-lg font-semibold border transition ${
+                  className={`shrink-0 px-2.5 py-1 rounded-lg font-semibold border transition ${
                     courseFilter === cid
                       ? 'bg-[#1B365D] text-white border-[#1B365D]'
                       : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
@@ -254,13 +256,13 @@ export default function DailyRoutineTab({
         </div>
 
         {/* Today's Course-Day Assignments Strip (1 Teacher / Subject per Course Today) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5 pt-1">
+        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2 sm:gap-2.5 pt-1">
           {courseDayCards.map(({ course, sessions, teacherName, subjectName, roomName, doneCount }) => (
-            <div key={course.courseId} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 flex flex-col justify-between gap-2">
+            <div key={course.courseId} className="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 sm:p-3 flex flex-col justify-between gap-2 min-w-0">
               <div>
                 <div className="flex items-center justify-between gap-1">
-                  <span className="font-bold text-xs text-[#1B365D]">{course.courseName}</span>
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600">
+                  <span className="font-bold text-xs text-[#1B365D] truncate">{course.courseName}</span>
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600 shrink-0">
                     {roomName}
                   </span>
                 </div>
@@ -270,14 +272,14 @@ export default function DailyRoutineTab({
                 </div>
                 <div className="text-[11px] text-slate-600 truncate" title={subjectName}>{subjectName}</div>
               </div>
-              <div className="flex items-center justify-between pt-1.5 border-t border-slate-200/70 text-[11px]">
+              <div className="flex items-center justify-between gap-1 pt-1.5 border-t border-slate-200/70 text-[10px] sm:text-[11px]">
                 <span className="font-semibold text-slate-600">{doneCount}/{sessions.length} Done</span>
                 {sessions.length > 0 && doneCount < sessions.length && (
                   <button
                     onClick={() => onBulkCourseComplete(course.courseId, dailyDate)}
-                    className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                    className="px-1.5 sm:px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shrink-0"
                   >
-                    Mark All Done
+                    Mark Done
                   </button>
                 )}
               </div>
@@ -286,10 +288,91 @@ export default function DailyRoutineTab({
         </div>
       </div>
 
-      {/* GRID VIEW: 5 Rooms × 4 Periods Interactive Matrix */}
+      {/* GRID VIEW: 5 Rooms × 4 Periods Interactive Matrix (Cards on Mobile, Matrix Table on Desktop/Tablet) */}
       {viewMode === 'grid' && (
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs overflow-x-auto no-print">
-          <table className="w-full text-xs border-separate border-spacing-2 min-w-[920px]">
+        <>
+          {/* Mobile Room-by-Room Card Stack */}
+          <div className="md:hidden space-y-3 no-print">
+            {db.rooms.map(room => {
+              const roomBusyCount = PERIODS.reduce((acc, pid) => acc + (gridLookup.get(`${room.roomId}|${pid}`)?.length || 0), 0);
+              return (
+                <div key={room.roomId} className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+                  <div className="bg-[#1B365D] text-white px-3.5 py-2.5 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-bold text-sm truncate">{room.roomName}</div>
+                      <div className="text-[11px] text-sky-200 truncate">{room.purpose} • Cap {room.capacity}</div>
+                    </div>
+                    <span className="text-[11px] font-bold bg-white/15 px-2 py-0.5 rounded-full shrink-0">
+                      {roomBusyCount}/4 Periods
+                    </span>
+                  </div>
+                  <div className="p-2.5 space-y-2">
+                    {PERIODS.map(pid => {
+                      const pInfo = db.setup.periods.find(p => p.periodId === pid);
+                      const cellList = gridLookup.get(`${room.roomId}|${pid}`) || [];
+                      const scList = dayShortCourses.filter(sc => sc.roomId === room.roomId && sc.periodId === pid);
+                      return (
+                        <div key={pid} className="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 space-y-2">
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="font-bold text-[#1B365D]">
+                              {pid} {pInfo ? `(${pInfo.startDisplay}–${pInfo.endDisplay} ${db.setup.timeMode})` : ''}
+                            </span>
+                            {cellList.length === 0 && scList.length === 0 && (
+                              <span className="text-slate-400 font-semibold">Free Slot</span>
+                            )}
+                          </div>
+                          {cellList.map(s => {
+                            const cName = courseMap.get(s.courseId)?.courseName || s.courseId;
+                            const subName = subjectMap.get(s.subjectId)?.subjectName || s.subjectId;
+                            const tName = teacherMap.get(s.teacherId)?.teacherName || s.teacherId;
+                            const chap = chapterMap.get(s.chapterId);
+                            return (
+                              <div key={s.classId} className="rounded-lg bg-white border border-slate-200 p-2.5 space-y-1.5 text-xs">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-bold text-[#1B365D]">{cName} — {subName}</span>
+                                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold border shrink-0 ${statusPillClass(s.classStatus)}`}>
+                                    {s.classStatus}
+                                  </span>
+                                </div>
+                                <div className="text-[11px] font-semibold text-sky-900">{tName}</div>
+                                <div className="text-[11px] text-slate-500">
+                                  {chap ? `${chap.chapterNo}: ${chap.chapterName}` : (bookMap.get(s.bookId)?.bookName || s.bookId)}
+                                </div>
+                                <div className="grid grid-cols-2 gap-2 pt-1.5 border-t border-slate-100">
+                                  <button
+                                    onClick={() => onToggleStatus(s.classId, s.classStatus === 'Completed' ? 'Planned' : 'Completed')}
+                                    className="flex items-center justify-center gap-1 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold"
+                                  >
+                                    <CheckCircle2 className="w-3.5 h-3.5" /> {s.classStatus === 'Completed' ? 'Undo' : 'Complete'}
+                                  </button>
+                                  <button
+                                    onClick={() => onOpenEditModal(s)}
+                                    className="flex items-center justify-center gap-1 py-1.5 rounded-lg bg-slate-100 border border-slate-300 text-slate-700 text-[11px] font-semibold"
+                                  >
+                                    <Edit3 className="w-3.5 h-3.5" /> Edit
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                          {scList.map(sc => (
+                            <div key={sc.classId} className="rounded-lg bg-amber-50 border border-amber-200 p-2 text-xs">
+                              <div className="font-bold text-amber-900">{sc.shortCourseTitle} • {sc.subjectName}</div>
+                              <div className="text-[11px] text-slate-700">{teacherMap.get(sc.teacherId)?.teacherName}</div>
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop/Tablet 5x4 Matrix Table */}
+          <div className="hidden md:block bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs overflow-x-auto no-print">
+            <table className="w-full text-xs border-separate border-spacing-2 min-w-[820px] xl:min-w-0">
             <thead>
               <tr>
                 <th className="p-2.5 text-left bg-[#1B365D] text-white rounded-xl w-44">Classroom (5 Rooms)</th>
@@ -376,13 +459,61 @@ export default function DailyRoutineTab({
               ))}
             </tbody>
           </table>
-        </div>
+          </div>
+        </>
       )}
 
       {/* LIST VIEW */}
       {viewMode === 'list' && (
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs overflow-x-auto no-print">
-          <table className="w-full text-xs">
+        <>
+          {/* Mobile List Cards */}
+          <div className="md:hidden space-y-2.5 no-print">
+            {daySessions.map(s => {
+              const chap = chapterMap.get(s.chapterId);
+              return (
+                <div key={s.classId} className="bg-white rounded-xl border border-slate-200 p-3 shadow-xs space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] font-bold text-slate-500">
+                      {s.classId} • {s.periodId} ({s.startTime}–{s.endTime})
+                    </span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusPillClass(s.classStatus)}`}>
+                      {s.classStatus}
+                    </span>
+                  </div>
+                  <div>
+                    <div className="font-bold text-sm text-[#1B365D]">
+                      {courseMap.get(s.courseId)?.courseName} — {subjectMap.get(s.subjectId)?.subjectName}
+                    </div>
+                    <div className="text-slate-700 font-medium mt-0.5">
+                      {teacherMap.get(s.teacherId)?.teacherName} • {roomMap.get(s.roomId)?.roomName}
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">
+                      {bookMap.get(s.bookId)?.bookName || s.bookId}
+                      {chap ? ` • ${chap.chapterNo}: ${chap.chapterName}` : ''}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+                    <button
+                      onClick={() => onToggleStatus(s.classId, s.classStatus === 'Completed' ? 'Planned' : 'Completed')}
+                      className="py-1.5 rounded-lg bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200"
+                    >
+                      {s.classStatus === 'Completed' ? 'Undo' : 'Done'}
+                    </button>
+                    <button
+                      onClick={() => onOpenEditModal(s)}
+                      className="py-1.5 rounded-lg bg-slate-100 text-slate-700 font-semibold"
+                    >
+                      Edit
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop List Table */}
+          <div className="hidden md:block bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs overflow-x-auto no-print">
+            <table className="w-full text-xs">
             <thead>
               <tr className="bg-[#1B365D] text-white">
                 <th className="p-2.5 text-center">Class ID</th>
@@ -439,11 +570,12 @@ export default function DailyRoutineTab({
               })}
             </tbody>
           </table>
-        </div>
+          </div>
+        </>
       )}
 
       {/* OFFICIAL PRINTABLE A4 DAILY ROUTINE SHEET (Visible on screen in 'printPreview' mode AND always used for @media print!) */}
-      <div className={`${viewMode === 'printPreview' ? 'block' : 'hidden'} print-only bg-white rounded-2xl border border-slate-300 p-5 space-y-4`}>
+      <div className={`${viewMode === 'printPreview' ? 'block' : 'hidden'} print-only bg-white rounded-2xl border border-slate-300 p-3.5 sm:p-5 space-y-4`}>
         <div className="border-b-2 border-[#1B365D] pb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h1 className="text-lg font-extrabold text-[#1B365D]">
@@ -461,9 +593,9 @@ export default function DailyRoutineTab({
         </div>
 
         {/* Printable 5-Room x 4-Period Notice Timetable */}
-        <div>
+        <div className="overflow-x-auto print:overflow-visible">
           <div className="text-xs font-bold text-[#1B365D] mb-1.5">১. রুমভিত্তিক দৈনিক টাইমটেবিল (Notice Board Timetable — Room 101 to Room 105)</div>
-          <table className="w-full border-collapse text-[11px]">
+          <table className="w-full border-collapse text-[11px] min-w-[640px] print:min-w-0">
             <thead>
               <tr className="bg-[#1B365D] text-white">
                 <th className="border border-slate-400 p-1.5 text-left w-32">Classroom</th>
@@ -513,9 +645,9 @@ export default function DailyRoutineTab({
         </div>
 
         {/* Printable Class Execution & Teacher Signature Log */}
-        <div>
+        <div className="overflow-x-auto print:overflow-visible">
           <div className="text-xs font-bold text-[#1B365D] mb-1.5">২. ক্লাস ও শিক্ষক স্বাক্ষর লগ (Class Topic & Teacher Sign-off Log)</div>
-          <table className="w-full border-collapse text-[10.5px]">
+          <table className="w-full border-collapse text-[10.5px] min-w-[700px] print:min-w-0">
             <thead>
               <tr className="bg-slate-200 text-slate-900">
                 <th className="border border-slate-300 p-1.5">ID</th>
@@ -552,7 +684,7 @@ export default function DailyRoutineTab({
           </table>
         </div>
 
-        <div className="pt-4 flex justify-between text-[11px] text-slate-600">
+        <div className="pt-4 flex flex-col sm:flex-row sm:justify-between gap-1 text-[11px] text-slate-600">
           <div>Prepared By: Academic Coordinator</div>
           <div>Verified By: Chief Academic Officer</div>
           <div>Printed from Academic Management System</div>
