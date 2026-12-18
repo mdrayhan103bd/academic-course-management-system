@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { FileSpreadsheet, Upload, X, CheckCircle2, AlertTriangle, Lock } from 'lucide-react';
 import { AcademicDB } from '@/lib/types';
 import { ExcelImportPreview, parseExcelWorkbookImport } from '@/lib/excelSync';
@@ -45,10 +45,26 @@ export default function ExcelImportModal({
       preview.updatedCourses ||
       preview.updatedHolidays);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[92dvh] flex flex-col overflow-hidden">
-        <div className="bg-[#1B365D] text-white px-4 sm:px-5 py-3.5 sm:py-4 flex items-center justify-between gap-2 shrink-0">
+    <div
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-hidden"
+    >
+      <div
+        onClick={e => e.stopPropagation()}
+        className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[calc(100dvh-1rem)] sm:max-h-[90dvh] flex flex-col overflow-hidden"
+      >
+        <div className="bg-[#1B365D] text-white px-3.5 sm:px-5 py-3 sm:py-3.5 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <FileSpreadsheet className="w-5 h-5 text-emerald-300 shrink-0" />
             <div className="min-w-0">
@@ -58,12 +74,18 @@ export default function ExcelImportModal({
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-white/15 shrink-0" aria-label="Close modal">
-            <X className="w-5 h-5" />
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold shrink-0"
+            aria-label="Close modal"
+          >
+            <X className="w-4 h-4" />
+            <span>Close</span>
           </button>
         </div>
 
-        <div className="p-4 sm:p-5 space-y-4 text-xs overflow-y-auto flex-1">
+        <div className="p-3.5 sm:p-5 space-y-4 text-xs overflow-y-auto flex-1 min-h-0 overscroll-contain">
           {!isSignedIn && (
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-center gap-2 text-amber-900">
               <Lock className="w-4 h-4 shrink-0 text-amber-600" />

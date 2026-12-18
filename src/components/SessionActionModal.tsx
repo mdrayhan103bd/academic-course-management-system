@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Clock, Lock, X } from 'lucide-react';
 import { AcademicDB, ClassSession, Weekday } from '@/lib/types';
 
@@ -141,22 +141,44 @@ export default function SessionActionModal({
 
   const hasCritical = liveWarnings.some(w => w.severity === 'Critical');
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 no-print">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-xl max-h-[92dvh] flex flex-col overflow-hidden">
-        <div className="bg-gradient-to-r from-[#1B365D] to-[#0F2342] text-white px-4 sm:px-5 py-3.5 sm:py-4 flex items-center justify-between gap-2 shrink-0">
+    <div
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-hidden no-print"
+    >
+      <div
+        onClick={e => e.stopPropagation()}
+        className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-xl max-h-[calc(100dvh-1rem)] sm:max-h-[90dvh] flex flex-col overflow-hidden"
+      >
+        <div className="bg-gradient-to-r from-[#1B365D] to-[#0F2342] text-white px-3.5 sm:px-5 py-3 sm:py-3.5 flex items-center justify-between gap-2 shrink-0">
           <div className="min-w-0">
-            <div className="text-[11px] uppercase tracking-wider text-sky-200 font-semibold truncate">
+            <div className="text-[10px] sm:text-[11px] uppercase tracking-wider text-sky-200 font-semibold truncate">
               {session.classId} • {course?.courseName}
             </div>
-            <h3 className="font-bold text-sm sm:text-base mt-0.5 truncate">{subject?.subjectName} — Edit / Reschedule Session</h3>
+            <h3 className="font-bold text-sm sm:text-base mt-0.5 truncate">{subject?.subjectName} — Edit / Reschedule</h3>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-white/15 shrink-0" aria-label="Close modal">
-            <X className="w-5 h-5" />
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold shrink-0"
+            aria-label="Close modal"
+          >
+            <X className="w-4 h-4" />
+            <span>Close</span>
           </button>
         </div>
 
-        <div className="p-4 sm:p-5 space-y-4 text-xs overflow-y-auto flex-1">
+        <div className="p-3.5 sm:p-5 space-y-3.5 text-xs overflow-y-auto flex-1 min-h-0 overscroll-contain">
           {!isSignedIn && (
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-center gap-2 text-amber-900">
               <Lock className="w-4 h-4 text-amber-600 shrink-0" />
@@ -176,7 +198,7 @@ export default function SessionActionModal({
                   const firstTp = db.topics.find(t => t.bookId === nextBk);
                   setTopicId(firstTp?.topicId || 'PENDING');
                 }}
-                className="border border-slate-300 rounded-lg px-2 py-1.5 bg-white text-[11px]"
+                className="w-full min-w-0 truncate border border-slate-300 rounded-lg px-2 py-1.5 bg-white text-[11px]"
               >
                 {courseBooks.map(b => (
                   <option key={b.bookId} value={b.bookId}>{b.bookId}: {b.bookName}</option>
@@ -185,7 +207,7 @@ export default function SessionActionModal({
               <select
                 value={topicId}
                 onChange={e => setTopicId(e.target.value)}
-                className="border border-slate-300 rounded-lg px-2 py-1.5 bg-white text-[11px]"
+                className="w-full min-w-0 truncate border border-slate-300 rounded-lg px-2 py-1.5 bg-white text-[11px]"
               >
                 <option value="PENDING">PENDING / General Topic</option>
                 {bookTopics.map(t => (
@@ -201,7 +223,7 @@ export default function SessionActionModal({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="space-y-1">
+            <label className="space-y-1 min-w-0">
               <span className="font-semibold text-slate-700 block">Scheduled Date</span>
               <input
                 type="date"
@@ -209,15 +231,15 @@ export default function SessionActionModal({
                 max={db.setup.endDate}
                 value={scheduledDate}
                 onChange={e => setScheduledDate(e.target.value)}
-                className="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white"
+                className="w-full min-w-0 border border-slate-300 rounded-lg px-2.5 py-2 bg-white"
               />
             </label>
-            <label className="space-y-1">
+            <label className="space-y-1 min-w-0">
               <span className="font-semibold text-slate-700 block">Period Slot</span>
               <select
                 value={periodId}
                 onChange={e => setPeriodId(e.target.value)}
-                className="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white"
+                className="w-full min-w-0 border border-slate-300 rounded-lg px-2.5 py-2 bg-white"
               >
                 {db.setup.periods.map(p => (
                   <option key={p.periodId} value={p.periodId}>
@@ -226,12 +248,12 @@ export default function SessionActionModal({
                 ))}
               </select>
             </label>
-            <label className="space-y-1 sm:col-span-2">
+            <label className="space-y-1 min-w-0 sm:col-span-2">
               <span className="font-semibold text-slate-700 block">Assigned Teacher (Live Availability Check)</span>
               <select
                 value={teacherId}
                 onChange={e => setTeacherId(e.target.value)}
-                className="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white font-semibold"
+                className="w-full min-w-0 border border-slate-300 rounded-lg px-2.5 py-2 bg-white font-semibold"
               >
                 {teacherStatusList.map(t => (
                   <option key={t.teacherId} value={t.teacherId}>
@@ -256,12 +278,12 @@ export default function SessionActionModal({
                   ))}
               </div>
             </label>
-            <label className="space-y-1">
+            <label className="space-y-1 min-w-0">
               <span className="font-semibold text-slate-700 block">Classroom (5 Classrooms)</span>
               <select
                 value={roomId}
                 onChange={e => setRoomId(e.target.value)}
-                className="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white"
+                className="w-full min-w-0 border border-slate-300 rounded-lg px-2.5 py-2 bg-white"
               >
                 {db.rooms.map(r => (
                   <option key={r.roomId} value={r.roomId}>
@@ -270,19 +292,19 @@ export default function SessionActionModal({
                 ))}
               </select>
             </label>
-            <label className="space-y-1">
+            <label className="space-y-1 min-w-0">
               <span className="font-semibold text-slate-700 block">Class Status</span>
               <select
                 value={classStatus}
                 onChange={e => setClassStatus(e.target.value as ClassSession['classStatus'])}
-                className="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white font-semibold"
+                className="w-full min-w-0 border border-slate-300 rounded-lg px-2.5 py-2 bg-white font-semibold"
               >
                 {['Planned', 'Completed', 'Cancelled', 'Rescheduled', 'Pending'].map(st => (
                   <option key={st} value={st}>{st}</option>
                 ))}
               </select>
             </label>
-            <label className="space-y-1 sm:col-span-2">
+            <label className="space-y-1 min-w-0 sm:col-span-2">
               <span className="font-semibold text-slate-700 flex items-center gap-1">
                 <Clock className="w-3.5 h-3.5" /> Actual Duration (minutes)
               </span>
@@ -292,37 +314,38 @@ export default function SessionActionModal({
                 max={360}
                 value={actualDuration}
                 onChange={e => setActualDuration(Number(e.target.value || 0))}
-                className="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white"
+                className="w-full min-w-0 border border-slate-300 rounded-lg px-2.5 py-2 bg-white"
               />
             </label>
           </div>
 
-          <label className="flex items-center gap-2 bg-sky-50 border border-sky-200 rounded-xl p-2.5 cursor-pointer text-sky-900 font-medium">
+          <label className="flex items-start gap-2 bg-sky-50 border border-sky-200 rounded-xl p-2.5 cursor-pointer text-sky-900 font-medium">
             <input
               type="checkbox"
               checked={applyToCourseDay}
               onChange={e => setApplyToCourseDay(e.target.checked)}
+              className="mt-0.5 shrink-0"
             />
-            Apply Teacher & Status to ALL periods of {course?.courseName} on {session.scheduledDate} (enforces 4-period Teacher-Course block)
+            <span>Apply Teacher &amp; Status to ALL periods of {course?.courseName} on {session.scheduledDate} (enforces 4-period Teacher-Course block)</span>
           </label>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="space-y-1">
+            <label className="space-y-1 min-w-0">
               <span className="font-semibold text-slate-700 block">Session Remarks</span>
               <input
                 value={remarks}
                 onChange={e => setRemarks(e.target.value)}
                 placeholder="Class topic / notes..."
-                className="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white"
+                className="w-full min-w-0 border border-slate-300 rounded-lg px-2.5 py-2 bg-white"
               />
             </label>
-            <label className="space-y-1">
+            <label className="space-y-1 min-w-0">
               <span className="font-semibold text-slate-700 block">Audit Reason</span>
               <input
                 value={reason}
                 onChange={e => setReason(e.target.value)}
                 placeholder="Reason for edit..."
-                className="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white"
+                className="w-full min-w-0 border border-slate-300 rounded-lg px-2.5 py-2 bg-white"
               />
             </label>
           </div>
