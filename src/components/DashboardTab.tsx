@@ -3,10 +3,14 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle, ArrowRight, BookOpen, Building2, CalendarCheck, CheckCircle2,
-  GraduationCap, Layers, Printer, RotateCcw, ShieldAlert, UserCheck, Users
+  ChevronLeft, ChevronRight, Copy, Check, GraduationCap, Layers, Printer, RotateCcw,
+  ShieldAlert, UserCheck, Users
 } from 'lucide-react';
 import { AcademicDB, ClassSession, Weekday } from '@/lib/types';
 import { getMonthLabel, getWeekday, validateDatabase } from '@/lib/engine';
+import {
+  formatDailyNoticeText, getCourseTheme, getDefaultOperationalDate, shiftIsoDate
+} from '@/lib/courseTheme';
 
 const MONTHS = ['Nov 2026', 'Dec 2026', 'Jan 2027', 'Feb 2027', 'Mar 2027', 'Apr 2027'];
 const WEEKDAYS: Weekday[] = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
@@ -25,6 +29,7 @@ export default function DashboardTab({
   filteredSessions,
   validation,
   dailyDate,
+  setDailyDate,
   fCourse,
   setFCourse,
   fSubject,
@@ -37,12 +42,14 @@ export default function DashboardTab({
   setFRoom,
   fStatus,
   setFStatus,
-  onNavigate
+  onNavigate,
+  onOpenDailyPrint
 }: {
   db: AcademicDB;
   filteredSessions: ClassSession[];
   validation: ReturnType<typeof validateDatabase>;
   dailyDate: string;
+  setDailyDate: (date: string) => void;
   fCourse: string;
   setFCourse: (v: string) => void;
   fSubject: string;
@@ -56,8 +63,10 @@ export default function DashboardTab({
   fStatus: string;
   setFStatus: (v: string) => void;
   onNavigate: (tab: 'daily' | 'weekly' | 'sessions' | 'distribution' | 'teachers' | 'content' | 'toc' | 'short' | 'setup' | 'conflicts') => void;
+  onOpenDailyPrint: () => void;
 }) {
   const [reportCourseId, setReportCourseId] = useState('C01');
+  const [copiedNotice, setCopiedNotice] = useState(false);
 
   const courseMap = useMemo(() => new Map(db.courses.map(c => [c.courseId, c])), [db.courses]);
   const subjectMap = useMemo(() => new Map(db.subjects.map(s => [s.subjectId, s])), [db.subjects]);
@@ -86,15 +95,28 @@ export default function DashboardTab({
         const list = todayList.filter(s => s.courseId === c.courseId);
         const first = list[0];
         return {
+          courseId: c.courseId,
           courseName: c.courseName,
           teacherName: first ? teacherMap.get(first.teacherId)?.teacherName || first.teacherId : 'Rest / Deferred',
           subjectName: first ? subjectMap.get(first.subjectId)?.subjectName || first.subjectId : '5-Room Rotation Off',
+          roomName: first ? (db.rooms.find(r => r.roomId === first.roomId)?.roomName || first.roomId) : '—',
           batchTrack: first?.batchTrack || '',
           count: list.length
         };
       });
-    return { total: todayList.length, done, byCourse };
-  }, [db.classSessions, db.courses, dailyDate, teacherMap, subjectMap]);
+    return { total: todayList.length, done, todayList, byCourse };
+  }, [db.classSessions, db.courses, db.rooms, dailyDate, teacherMap, subjectMap]);
+
+  const handleCopyDailyNotice = async () => {
+    const text = formatDailyNoticeText(db, dailyDate, todaySummary.todayList);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedNotice(true);
+      setTimeout(() => setCopiedNotice(false), 2500);
+    } catch {
+      // Clipboard fallback omitted in restricted contexts
+    }
+  };
 
   const mainCoursesCount = useMemo(
     () => db.courses.filter(c => c.courseType === 'Main').length,
@@ -193,49 +215,102 @@ export default function DashboardTab({
   return (
     <div className="space-y-5">
       {/* 1. Hero Daily Operations Spotlight */}
-      <div className="rounded-2xl bg-gradient-to-br from-[#1B365D] via-[#173258] to-[#0F2342] text-white p-4 sm:p-5 shadow-md">
-        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3 sm:gap-4">
+      <div className="rounded-2xl bg-gradient-to-br from-[#1B365D] via-[#152E52] to-[#0B1B34] text-white p-4 sm:p-5 shadow-lg border border-white/10">
+        <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-3 sm:gap-4">
           <div className="min-w-0">
-            <div className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-bold text-sky-200 bg-white/10 px-2.5 py-1 rounded-full">
-              <CalendarCheck className="w-3.5 h-3.5" /> Daily Spotlight • {dailyDate}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-bold text-sky-200 bg-white/10 px-2.5 py-1 rounded-full">
+                <CalendarCheck className="w-3.5 h-3.5" /> Daily Spotlight • {getWeekday(dailyDate)}
+              </div>
+              <div className="inline-flex items-center gap-1 bg-white/10 rounded-full p-0.5 text-[11px]">
+                <button
+                  onClick={() => setDailyDate(shiftIsoDate(dailyDate, -1, db.setup.startDate, db.setup.endDate))}
+                  className="p-1 rounded-full hover:bg-white/20 text-sky-100"
+                  title="Previous Day"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </button>
+                <span className="px-2 font-mono font-bold text-white">{dailyDate}</span>
+                <button
+                  onClick={() => setDailyDate(shiftIsoDate(dailyDate, 1, db.setup.startDate, db.setup.endDate))}
+                  className="p-1 rounded-full hover:bg-white/20 text-sky-100"
+                  title="Next Day"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={() => setDailyDate(getDefaultOperationalDate(db.setup.startDate, db.setup.endDate))}
+                  className="px-2 py-0.5 rounded-full bg-sky-400/25 hover:bg-sky-400/40 text-sky-100 font-bold mr-0.5"
+                >
+                  Today
+                </button>
+              </div>
             </div>
-            <h2 className="text-base sm:text-xl font-extrabold mt-2 leading-snug">
+            <h2 className="text-base sm:text-xl font-extrabold mt-2.5 leading-snug">
               আজকের কোর্স-ভিত্তিক শিক্ষক তালিকা ও দৈনিক সারসংক্ষেপ ({todaySummary.total} Classes • {todaySummary.done} Completed)
             </h2>
             <p className="text-xs text-slate-300 mt-1 leading-relaxed">
               ১-শিক্ষক কোর্স-ডে ব্লক নিয়ম: প্রতিটি কোর্সে ওই দিনের সব পিরিয়ড ১ জন শিক্ষকের নিজ বিষয়ে বরাদ্দ • ৫টি ক্লাসরুম (Room 101–105)
             </p>
           </div>
-          <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2 shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 shrink-0">
             <button
               onClick={() => onNavigate('daily')}
-              className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-[#1B365D] hover:bg-sky-50 text-xs font-bold shadow-xs"
+              className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white text-[#1B365D] hover:bg-sky-50 text-xs font-bold shadow-xs"
             >
-              <Printer className="w-4 h-4 shrink-0" /> Daily Schedule &amp; A4 Print
+              <CalendarCheck className="w-4 h-4 shrink-0" /> Daily Board
+            </button>
+            <button
+              onClick={onOpenDailyPrint}
+              className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-xs"
+            >
+              <Printer className="w-4 h-4 shrink-0" /> Print Daily A4
+            </button>
+            <button
+              onClick={handleCopyDailyNotice}
+              className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-semibold"
+            >
+              {copiedNotice ? <Check className="w-3.5 h-3.5 text-emerald-300 shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
+              {copiedNotice ? 'Copied Notice!' : 'Copy Notice'}
             </button>
             <button
               onClick={() => onNavigate('content')}
-              className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-400/20 border border-sky-200/30 text-white hover:bg-sky-400/30 text-xs font-bold"
+              className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-sky-400/20 border border-sky-200/30 text-white hover:bg-sky-400/30 text-xs font-bold"
             >
-              <BookOpen className="w-4 h-4 shrink-0" /> Course Content Manager
+              <BookOpen className="w-4 h-4 shrink-0" /> Content Manager
             </button>
           </div>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2 sm:gap-2.5 mt-4">
-          {todaySummary.byCourse.map(item => (
-            <div key={item.courseName} className={`rounded-xl backdrop-blur border p-2.5 sm:p-3 min-w-0 ${item.count > 0 ? 'bg-white/10 border-white/15' : 'bg-white/5 border-white/10 opacity-75'}`}>
-              <div className="flex items-center justify-between text-[11px] sm:text-xs font-bold text-sky-200 gap-1">
-                <span className="truncate">{item.courseName}</span>
-                <span className="bg-white/15 px-1.5 py-0.5 rounded text-[10px] shrink-0">{item.count} cls</span>
-              </div>
-              <div className="font-bold text-xs sm:text-sm text-white mt-1 truncate">{item.teacherName}</div>
-              <div className="text-[11px] text-slate-300 truncate">{item.subjectName}</div>
-              {item.batchTrack && (
-                <div className="text-[10px] text-sky-300/90 font-semibold mt-0.5 truncate">{item.batchTrack}</div>
-              )}
-            </div>
-          ))}
+          {todaySummary.byCourse.map(item => {
+            const theme = getCourseTheme(item.courseId);
+            return (
+              <button
+                key={item.courseName}
+                onClick={() => onNavigate('daily')}
+                className={`text-left rounded-xl backdrop-blur border p-2.5 sm:p-3 min-w-0 transition ${
+                  item.count > 0
+                    ? 'bg-white/12 hover:bg-white/20 border-white/20 shadow-xs'
+                    : 'bg-white/5 border-white/10 opacity-70 hover:opacity-95'
+                }`}
+              >
+                <div className="flex items-center justify-between text-[11px] sm:text-xs font-bold text-sky-200 gap-1">
+                  <span className="flex items-center gap-1.5 truncate">
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${theme.dotCls}`} />
+                    <span className="truncate">{item.courseName}</span>
+                  </span>
+                  <span className="bg-white/15 px-1.5 py-0.5 rounded text-[10px] shrink-0">{item.count} cls</span>
+                </div>
+                <div className="font-bold text-xs sm:text-sm text-white mt-1.5 truncate">{item.teacherName}</div>
+                <div className="text-[11px] text-slate-300 truncate">{item.subjectName}</div>
+                <div className="flex items-center justify-between gap-1 mt-1 text-[10px] text-sky-300/90 font-semibold">
+                  <span className="truncate">{item.batchTrack || 'Rest Day'}</span>
+                  {item.count > 0 && <span className="shrink-0 text-white/80">{item.roomName}</span>}
+                </div>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -435,18 +510,24 @@ export default function DashboardTab({
         </div>
 
         {/* Subject-wise Progress Inspector */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-4 shadow-xs space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <h3 className="font-bold text-[#1B365D] text-sm">Subject-wise Class Report (বিষয়ভিত্তিক রিপোর্ট)</h3>
-            <select
-              value={reportCourseId}
-              onChange={e => setReportCourseId(e.target.value)}
-              className="border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-bold text-[#1B365D] bg-slate-50"
-            >
+            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
               {db.courses.filter(c => c.courseType === 'Main').map(c => (
-                <option key={c.courseId} value={c.courseId}>{c.courseName}</option>
+                <button
+                  key={c.courseId}
+                  onClick={() => setReportCourseId(c.courseId)}
+                  className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
+                    reportCourseId === c.courseId
+                      ? 'bg-[#1B365D] text-white border-[#1B365D]'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {c.courseName}
+                </button>
               ))}
-            </select>
+            </div>
           </div>
           <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
             {subjectReportRows.map(sub => {

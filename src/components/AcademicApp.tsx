@@ -5,7 +5,8 @@ import {
   LayoutDashboard, Calendar, CalendarDays, ClipboardCheck, Layers,
   Users, BookOpen, BookMarked, Building2, AlertTriangle, HelpCircle,
   Download, Printer, RotateCcw, CheckCircle2, Search, ShieldAlert,
-  Cloud, LogIn, LogOut, Lock, FileSpreadsheet, Upload, Sliders, Menu, X, Edit3, ChevronDown
+  Cloud, LogIn, LogOut, Lock, FileSpreadsheet, Upload, Sliders, Menu, X, Edit3, ChevronDown,
+  PanelLeftClose, PanelLeftOpen
 } from 'lucide-react';
 import {
   createUserWithEmailAndPassword,
@@ -46,6 +47,8 @@ import DashboardTab from '@/components/DashboardTab';
 import DailyRoutineTab from '@/components/DailyRoutineTab';
 import CourseContentTab from '@/components/CourseContentTab';
 import SessionActionModal from '@/components/SessionActionModal';
+import QuickSearchModal from '@/components/QuickSearchModal';
+import { getDefaultOperationalDate } from '@/lib/courseTheme';
 
 type TabKey =
   | 'dashboard'
@@ -86,13 +89,28 @@ export default function AcademicApp({
   const [db, setDb] = useState<AcademicDB>(initialDb);
   const [tab, setTab] = useState<TabKey>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [noticeExpanded, setNoticeExpanded] = useState(false);
+  const [quickSearchOpen, setQuickSearchOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [editingSession, setEditingSession] = useState<ClassSession | null>(null);
+  const [dailyViewMode, setDailyViewMode] = useState<'grid' | 'list' | 'printPreview'>('grid');
   const [weeklyViewMode, setWeeklyViewMode] = useState<'grid' | 'list' | 'pattern'>('grid');
   const [weeklyTrackFilter, setWeeklyTrackFilter] = useState<'All' | 'Sat-Mon-Wed' | 'Sun-Tue-Thu' | 'Fri-Sat'>('All');
+  const [contentJumpTarget, setContentJumpTarget] = useState<{ courseId: string; bookId?: string; nonce: number } | null>(null);
   const [exportingExcel, setExportingExcel] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setQuickSearchOpen(v => !v);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -179,7 +197,7 @@ export default function AcademicApp({
   const [fStatus, setFStatus] = useState('All');
 
   // Daily routine date & weekly filter
-  const [dailyDate, setDailyDate] = useState(db.setup.startDate);
+  const [dailyDate, setDailyDate] = useState(() => getDefaultOperationalDate(db.setup.startDate, db.setup.endDate));
   const [weeklyDay, setWeeklyDay] = useState<string>('Saturday');
   const [weeklyCourse, setWeeklyCourse] = useState<string>('All');
 
@@ -980,10 +998,21 @@ export default function AcademicApp({
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
           <button
-            onClick={() => window.print()}
+            onClick={() => setQuickSearchOpen(true)}
             className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white"
-            aria-label="Print Current View"
-            title="Print"
+            aria-label="Quick Search"
+            title="Search Teachers, Courses, Books"
+          >
+            <Search className="w-4 h-4" />
+          </button>
+          <button
+            onClick={() => {
+              setTab('daily');
+              setDailyViewMode('printPreview');
+            }}
+            className="p-2 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-100"
+            aria-label="Daily A4 Print Studio"
+            title="Daily Schedule & Print Studio"
           >
             <Printer className="w-4 h-4" />
           </button>
@@ -1007,18 +1036,28 @@ export default function AcademicApp({
         />
       )}
 
-      {/* Responsive Sidebar (Slide-over Drawer on Mobile, Sticky Full-Height Dock on Desktop) */}
+      {/* Responsive Sidebar (Slide-over Drawer on Mobile, Sticky Collapsible Dock on Desktop) */}
       <aside
         className={`${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-        } fixed inset-y-0 left-0 z-50 w-[290px] max-w-[85vw] lg:sticky lg:top-0 lg:h-screen lg:w-64 xl:w-68 bg-[#1B365D] text-white shrink-0 flex flex-col shadow-2xl lg:shadow-none transition-transform duration-200 ease-out no-print`}
+        } fixed inset-y-0 left-0 z-50 w-[290px] max-w-[85vw] lg:sticky lg:top-0 lg:h-screen ${
+          sidebarCollapsed ? 'lg:w-[76px]' : 'lg:w-64 xl:w-68'
+        } bg-[#1B365D] text-white shrink-0 flex flex-col shadow-2xl lg:shadow-none transition-all duration-200 ease-out no-print`}
       >
-        <div className="p-4 border-b border-white/15 flex items-start justify-between gap-2">
-          <div className="min-w-0">
+        <div className={`p-3.5 border-b border-white/15 flex items-start ${sidebarCollapsed ? 'lg:justify-center' : 'justify-between'} gap-2`}>
+          <div className={`min-w-0 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
             <div className="text-xs uppercase tracking-wider text-sky-200 font-semibold">Academic System v2.1</div>
             <h1 className="text-sm lg:text-base font-bold mt-1 leading-snug">৬ মাসের কোর্স রুটিন ও একাডেমিক ম্যানেজমেন্ট</h1>
             <div className="text-[11px] text-slate-300 mt-1">{db.setup.startDate} – {db.setup.endDate} ({db.setup.totalCalendarDays} Days)</div>
           </div>
+          <button
+            onClick={() => setSidebarCollapsed(v => !v)}
+            className="hidden lg:inline-flex p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-sky-100 shrink-0"
+            title={sidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+            aria-label="Toggle Desktop Sidebar"
+          >
+            {sidebarCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+          </button>
           <button
             onClick={() => setMobileMenuOpen(false)}
             className="lg:hidden p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white shrink-0"
@@ -1027,10 +1066,12 @@ export default function AcademicApp({
             <X className="w-4 h-4" />
           </button>
         </div>
-        <nav className="p-2 flex-1 space-y-3 overflow-y-auto">
+        <nav className="p-2 flex-1 space-y-3 overflow-y-auto no-scrollbar">
           {['Core Views', 'Operations', 'Curriculum', 'Audit & Guide'].map(group => (
             <div key={group} className="space-y-1">
-              <div className="px-3 pt-1 text-[10px] uppercase tracking-wider font-bold text-sky-300/80">{group}</div>
+              {!sidebarCollapsed && (
+                <div className="px-3 pt-1 text-[10px] uppercase tracking-wider font-bold text-sky-300/80">{group}</div>
+              )}
               {navItems
                 .filter(item => item.group === group)
                 .map(item => (
@@ -1040,13 +1081,14 @@ export default function AcademicApp({
                       setTab(item.key);
                       setMobileMenuOpen(false);
                     }}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 lg:py-2 rounded-lg text-sm font-medium transition ${
+                    title={item.label}
+                    className={`w-full flex items-center ${sidebarCollapsed ? 'lg:justify-center lg:px-2' : 'gap-2.5 px-3'} py-2.5 lg:py-2 rounded-lg text-sm font-medium transition ${
                       tab === item.key ? 'bg-white text-[#1B365D] shadow-sm' : 'text-slate-200 hover:bg-white/10'
                     }`}
                   >
-                    {item.icon}
-                    <span className="truncate">{item.label}</span>
-                    {item.key === 'conflicts' && validation.criticalCount > 0 && (
+                    <span className="shrink-0">{item.icon}</span>
+                    <span className={`truncate ${sidebarCollapsed ? 'lg:hidden' : ''}`}>{item.label}</span>
+                    {item.key === 'conflicts' && validation.criticalCount > 0 && !sidebarCollapsed && (
                       <span className="ml-auto bg-rose-500 text-white text-[10px] px-1.5 py-0.5 rounded-full">{validation.criticalCount}</span>
                     )}
                   </button>
@@ -1054,7 +1096,7 @@ export default function AcademicApp({
             </div>
           ))}
         </nav>
-        <div className="p-3 border-t border-white/15 space-y-2.5 text-xs overflow-y-auto max-h-[42vh] lg:max-h-none">
+        <div className={`p-3 border-t border-white/15 space-y-2.5 text-xs overflow-y-auto max-h-[42vh] lg:max-h-none ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
           {/* Firebase Cloud Sync & Admin Auth */}
           <div className="rounded-lg bg-white/10 p-2.5 space-y-2">
             <div className="flex items-center justify-between gap-1">
@@ -1165,12 +1207,48 @@ export default function AcademicApp({
       {/* Main Content */}
       <main className="flex-1 flex flex-col min-w-0">
         {/* Sticky Desktop/Tablet Command & Excel Sync Bar */}
-        <header className="lg:sticky lg:top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-3 sm:px-4 lg:px-6 py-2.5 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 no-print">
-          <div className="hidden sm:block min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">6-Month Academic Management Console</div>
-            <h2 className="text-base lg:text-lg font-bold text-[#1B365D] truncate">{activeTabLabel}</h2>
+        <header className="lg:sticky lg:top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-3 sm:px-4 lg:px-6 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 no-print">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="hidden sm:block min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Executive Console</span>
+                <button
+                  onClick={() => setNoticeExpanded(v => !v)}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border transition ${
+                    validation.criticalCount === 0
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                      : 'bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100'
+                  }`}
+                  title="Click to toggle Source & Audit Notice details"
+                >
+                  <ShieldAlert className="w-3 h-3" />
+                  {validation.criticalCount} Crit • {db.unscheduledClasses.length} Queue
+                  <ChevronDown className={`w-3 h-3 transition-transform ${noticeExpanded ? 'rotate-180' : ''}`} />
+                </button>
+              </div>
+              <h2 className="text-base lg:text-lg font-bold text-[#1B365D] truncate">{activeTabLabel}</h2>
+            </div>
           </div>
+
           <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 text-xs w-full sm:w-auto">
+            <button
+              onClick={() => setQuickSearchOpen(true)}
+              className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-500 transition"
+              title="Quick Search (Ctrl+K)"
+            >
+              <Search className="w-3.5 h-3.5 text-[#1B365D]" />
+              <span>Quick Find...</span>
+              <kbd className="text-[10px] font-mono bg-white border border-slate-200 px-1.5 py-0.2 rounded text-slate-600">Ctrl+K</kbd>
+            </button>
+            <button
+              onClick={() => {
+                setTab('daily');
+                setDailyViewMode('printPreview');
+              }}
+              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1B365D] hover:bg-[#0F2342] text-white font-semibold shadow-xs transition"
+            >
+              <Printer className="w-3.5 h-3.5" /> Daily Print Studio
+            </button>
             <button
               onClick={() => setImportModalOpen(true)}
               className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg border border-[#1B365D]/30 bg-sky-50 hover:bg-sky-100 text-[#1B365D] font-semibold transition"
@@ -1183,12 +1261,6 @@ export default function AcademicApp({
               className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold shadow-xs transition"
             >
               <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" /> <span>{exportingExcel ? 'Exporting...' : 'Export (.xlsx)'}</span>
-            </button>
-            <button
-              onClick={() => window.print()}
-              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold transition"
-            >
-              <Printer className="w-3.5 h-3.5" /> Print
             </button>
           </div>
         </header>
@@ -1209,13 +1281,13 @@ export default function AcademicApp({
               <button onClick={() => setAuthError('')} className="font-bold underline shrink-0">Dismiss</button>
             </div>
           )}
-          {/* Top Missing/Unverified Data Alert (Compact & Expandable on Mobile) */}
-          <div className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 sm:p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2 text-xs text-amber-900 no-print">
-            <div className="flex items-start gap-2 min-w-0">
-              <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              <div className="min-w-0 flex-1">
-                <div className={`${noticeExpanded ? '' : 'line-clamp-2 sm:line-clamp-none'}`}>
-                  <span className="font-bold">Source Notice:</span> <b>6 Main Courses</b> ({db.courses.filter(c => c.courseType === 'Main').map(c => c.courseName).join(', ')}) configured with <b>3 Batch Tracks</b> (<code>Sat-Mon-Wed</code>, <code>Sun-Tue-Thu</code>, <code>Fri-Sat</code>) &amp; <b>{db.teachers.length} Verified Teachers</b>.
+          {/* Compact Expandable System & Source Notice Drawer (Reclaims 80px above-the-fold by default) */}
+          {noticeExpanded && (
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2 text-xs text-amber-900 no-print">
+              <div className="flex items-start gap-2 min-w-0">
+                <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div className="min-w-0 flex-1">
+                  <span className="font-bold">Source Verification Notice:</span> <b>6 Main Courses</b> ({db.courses.filter(c => c.courseType === 'Main').map(c => c.courseName).join(', ')}) configured with <b>3 Batch Tracks</b> (<code>Sat-Mon-Wed</code>, <code>Sun-Tue-Thu</code>, <code>Fri-Sat</code>) &amp; <b>{db.teachers.length} Verified Teachers</b>.
                   <span className="font-semibold"> Bank Job Word TOC</span> &amp; Fujail Sir&apos;s blank Thursday remain <Badge text="Unverified" />.
                   {db.unscheduledClasses.length > 0 && (
                     <span className="ml-1 font-semibold text-amber-800">
@@ -1223,23 +1295,19 @@ export default function AcademicApp({
                     </span>
                   )}
                 </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <Badge text={user ? 'Active' : 'Pending'} />
+                <span className="font-semibold text-xs">{user ? 'Admin Edit Mode' : 'Public Read-Only'}</span>
                 <button
-                  type="button"
-                  onClick={() => setNoticeExpanded(v => !v)}
-                  className="sm:hidden inline-flex items-center gap-0.5 text-[11px] font-bold text-amber-800 underline mt-1"
+                  onClick={() => setNoticeExpanded(false)}
+                  className="px-2 py-0.5 rounded border border-amber-300 bg-white text-amber-900 font-bold"
                 >
-                  {noticeExpanded ? 'Show less' : 'Read full notice'}
-                  <ChevronDown className={`w-3 h-3 transition-transform ${noticeExpanded ? 'rotate-180' : ''}`} />
+                  Hide
                 </button>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0 pt-1 lg:pt-0 border-t lg:border-t-0 border-amber-200/70">
-              <Badge text={user ? 'Active' : 'Pending'} />
-              <span className="font-semibold text-[11px] sm:text-xs">{user ? 'Admin Mode' : 'Read-Only'}</span>
-              <Badge text={validation.criticalCount === 0 ? 'OK' : 'Critical'} />
-              <span className="font-semibold text-[11px] sm:text-xs">{validation.criticalCount} Crit / {validation.warningCount} Warn</span>
-            </div>
-          </div>
+          )}
 
         {/* DASHBOARD TAB */}
         {tab === 'dashboard' && (
@@ -1248,6 +1316,7 @@ export default function AcademicApp({
             filteredSessions={filteredSessions}
             validation={validation}
             dailyDate={dailyDate}
+            setDailyDate={setDailyDate}
             fCourse={fCourse}
             setFCourse={setFCourse}
             fSubject={fSubject}
@@ -1261,6 +1330,10 @@ export default function AcademicApp({
             fStatus={fStatus}
             setFStatus={setFStatus}
             onNavigate={t => setTab(t)}
+            onOpenDailyPrint={() => {
+              setTab('daily');
+              setDailyViewMode('printPreview');
+            }}
           />
         )}
 
@@ -1270,6 +1343,8 @@ export default function AcademicApp({
             db={db}
             dailyDate={dailyDate}
             setDailyDate={setDailyDate}
+            viewMode={dailyViewMode}
+            setViewMode={setDailyViewMode}
             onToggleStatus={handleStatusChange}
             onBulkCourseComplete={handleBulkCourseComplete}
             onOpenEditModal={s => setEditingSession(s)}
@@ -2040,6 +2115,7 @@ export default function AcademicApp({
             onSaveTopic={handleSaveTopic}
             onAssignSessionTopic={handleAssignSessionTopic}
             onOpenSessionModal={s => setEditingSession(s)}
+            jumpTarget={contentJumpTarget}
           />
         )}
 
@@ -2522,6 +2598,31 @@ export default function AcademicApp({
           isSignedIn={Boolean(user)}
           onClose={() => setEditingSession(null)}
           onSave={handleSaveSessionModal}
+        />
+      )}
+      {quickSearchOpen && (
+        <QuickSearchModal
+          db={db}
+          onClose={() => setQuickSearchOpen(false)}
+          onSelectDate={d => {
+            setDailyDate(d);
+            setDailyViewMode('grid');
+            setTab('daily');
+          }}
+          onSelectTeacher={tName => {
+            setFTeacher(tName);
+            setSessSearch(tName);
+            setTab('sessions');
+          }}
+          onSelectCourse={cid => {
+            setWeeklyCourse(cid);
+            setWeeklyViewMode('pattern');
+            setTab('weekly');
+          }}
+          onSelectBook={(cid, bid) => {
+            setContentJumpTarget({ courseId: cid, bookId: bid, nonce: Date.now() });
+            setTab('content');
+          }}
         />
       )}
     </div>

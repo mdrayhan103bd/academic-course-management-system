@@ -59,6 +59,23 @@ export default function SessionActionModal({
   const book = db.books.find(b => b.bookId === bookId);
   const chapter = db.chapters.find(c => c.chapterId === effectiveChapterId);
 
+  const teacherStatusList = useMemo(() => {
+    const weekday = getWeekdayName(scheduledDate);
+    const busySet = new Set(
+      db.classSessions
+        .filter(s => s.classId !== session.classId && s.classStatus !== 'Cancelled' && s.scheduledDate === scheduledDate && s.periodId === periodId)
+        .map(s => s.teacherId)
+    );
+    const availMap = new Map(db.availability.map(a => [a.teacherId, a[weekday] || '-']));
+    return db.teachers.map(t => {
+      const code = availMap.get(t.teacherId) || '-';
+      const busy = busySet.has(t.teacherId);
+      const isFreeOk = code === 'OK' && !busy;
+      const tag = code === '-' ? `✖ Off (${weekday.slice(0, 3)})` : code === 'Unverified' ? '? Unverified' : busy ? `⚠ Busy (${periodId})` : '✔ Free';
+      return { ...t, code, busy, isFreeOk, tag };
+    });
+  }, [db.teachers, db.classSessions, db.availability, scheduledDate, periodId, session.classId]);
+
   // Live Pre-Save Constraint Check
   const liveWarnings = useMemo(() => {
     const warns: { severity: 'Critical' | 'Warning'; msg: string }[] = [];
@@ -209,19 +226,35 @@ export default function SessionActionModal({
                 ))}
               </select>
             </label>
-            <label className="space-y-1">
-              <span className="font-semibold text-slate-700 block">Assigned Teacher</span>
+            <label className="space-y-1 sm:col-span-2">
+              <span className="font-semibold text-slate-700 block">Assigned Teacher (Live Availability Check)</span>
               <select
                 value={teacherId}
                 onChange={e => setTeacherId(e.target.value)}
-                className="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white"
+                className="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white font-semibold"
               >
-                {db.teachers.map(t => (
+                {teacherStatusList.map(t => (
                   <option key={t.teacherId} value={t.teacherId}>
-                    {t.teacherName} ({t.subjectGroup})
+                    {t.teacherName} ({t.subjectGroup}) — {t.tag}
                   </option>
                 ))}
               </select>
+              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pt-1">
+                <span className="text-[10px] font-bold text-emerald-700 shrink-0">Quick Swap (Free OK):</span>
+                {teacherStatusList
+                  .filter(t => t.isFreeOk && t.teacherId !== teacherId)
+                  .slice(0, 6)
+                  .map(t => (
+                    <button
+                      type="button"
+                      key={t.teacherId}
+                      onClick={() => setTeacherId(t.teacherId)}
+                      className="shrink-0 px-2 py-0.5 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[10px] font-semibold"
+                    >
+                      {t.teacherName}
+                    </button>
+                  ))}
+              </div>
             </label>
             <label className="space-y-1">
               <span className="font-semibold text-slate-700 block">Classroom (5 Classrooms)</span>
@@ -249,9 +282,9 @@ export default function SessionActionModal({
                 ))}
               </select>
             </label>
-            <label className="space-y-1">
+            <label className="space-y-1 sm:col-span-2">
               <span className="font-semibold text-slate-700 flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5" /> Actual Duration (min)
+                <Clock className="w-3.5 h-3.5" /> Actual Duration (minutes)
               </span>
               <input
                 type="number"

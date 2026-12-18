@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen, Calendar, Check, CheckCircle2, ChevronDown, ChevronRight,
   Clock, Edit3, FileSpreadsheet, FolderPlus, Layers, Link2, Lock,
@@ -66,7 +66,8 @@ export default function CourseContentTab({
   onSaveChapter,
   onSaveTopic,
   onAssignSessionTopic,
-  onOpenSessionModal
+  onOpenSessionModal,
+  jumpTarget
 }: {
   db: AcademicDB;
   isSignedIn: boolean;
@@ -75,12 +76,24 @@ export default function CourseContentTab({
   onSaveTopic: (topic: TopicItem, isNew: boolean) => void;
   onAssignSessionTopic: (classId: string, bookId: string, chapterId: string, topicId: string) => void;
   onOpenSessionModal: (session: ClassSession) => void;
+  jumpTarget?: { courseId: string; bookId?: string; nonce: number } | null;
 }) {
   const [selectedCourseId, setSelectedCourseId] = useState<string>(db.courses[0]?.courseId || 'C01');
   const [selectedBookId, setSelectedBookId] = useState<string>(
     db.books.find(b => b.courseId === (db.courses[0]?.courseId || 'C01'))?.bookId || db.books[0]?.bookId || ''
   );
   const [bookViewMode, setBookViewMode] = useState<'syllabus' | 'schedule'>('syllabus');
+
+  useEffect(() => {
+    if (!jumpTarget) return;
+    setSelectedCourseId(jumpTarget.courseId);
+    if (jumpTarget.bookId) {
+      setSelectedBookId(jumpTarget.bookId);
+    } else {
+      const first = db.books.find(b => b.courseId === (jumpTarget.courseId === 'C02' ? 'C01' : jumpTarget.courseId));
+      if (first) setSelectedBookId(first.bookId);
+    }
+  }, [jumpTarget, db.books]);
 
   // Search & filters inside selected book
   const [searchQuery, setSearchQuery] = useState('');

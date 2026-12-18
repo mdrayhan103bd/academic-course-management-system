@@ -57,19 +57,25 @@ body {
     color: #000000 !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+    font-size: 11px !important;
   }
   aside,
   header,
+  nav,
   .no-print {
     display: none !important;
   }
   .print-only {
     display: block !important;
+    border: none !important;
+    padding: 0 !important;
+    box-shadow: none !important;
   }
   main {
     margin: 0 !important;
     padding: 0 !important;
     overflow: visible !important;
+    max-width: none !important;
   }
   table {
     page-break-inside: auto;
